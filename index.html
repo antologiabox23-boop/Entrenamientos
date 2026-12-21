@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Box Trainer · Entrenamientos</title>
-<meta name="description" content="Gestión, planificación y seguimiento de entrenamientos. Busca por ejercicio principal y consulta progresiones.">
+<meta name="description" content="Gestión, planificación y seguimiento de entrenamientos. Busca por ejercicio principal, consulta progresiones y evita la rutina.">
 <style>
-[hidden]{display:none!important}   
+[hidden]{display:none!important}
 *{box-sizing:border-box}
 :root{--bg:#f1f4f8;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#e2e8f0;--ac:#e8590c;--ac2:#2f9e44;--blue:#1c7ed6;--soft:#f8fafc;--r:12px;--sh:0 2px 10px rgba(15,23,42,.06)}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#181e26;--tx:#e6eaf0;--mut:#93a0b1;--bd:#2a323d;--soft:#141a21;--sh:0 2px 12px rgba(0,0,0,.35)}}
@@ -44,6 +44,9 @@ textarea{min-height:70px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(28,126,214,.35);outline-offset:1px}
 .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);background:var(--soft);border-radius:999px;padding:2px 9px;font-size:11px;color:var(--mut);white-space:nowrap}
 .chip.known{border-color:rgba(47,158,68,.45);color:var(--ac2)}
+.chip.lastchip{font-size:10px;padding:1px 6px}
+.chip.lastchip.recent{border-color:#e03131;color:#e03131}
+.chip.lastchip.stale{border-color:rgba(47,158,68,.5);color:var(--ac2)}
 .status{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--bd);white-space:nowrap}
 .status.done{color:var(--ac2);border-color:rgba(47,158,68,.4)}
 .status.planned{color:var(--blue);border-color:rgba(28,126,214,.4)}
@@ -97,6 +100,10 @@ td.n{text-align:right;white-space:nowrap;color:var(--mut)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:6px}
 .legend span::before{content:'●';margin-right:4px}
 .legend .l0::before{color:#94a3b8}.legend .l1::before{color:#60a5fa}.legend .l2::before{color:#34d399}.legend .l3::before{color:#f59e0b}.legend .l4::before{color:#e8590c}
+.olist{max-height:52vh;overflow:auto;margin-top:10px}
+.oitem{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}
+.oitem .on{font-weight:600}
+.oitem .om{font-size:12px;color:var(--mut)}
 @media(max-width:560px){.eitem{grid-template-columns:1fr 52px 88px 30px}.it .r{width:100px}}
 </style>
 </head>
@@ -118,7 +125,7 @@ const clone = o=>JSON.parse(JSON.stringify(o));
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad = n=>String(n).padStart(2,'0');
 const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-const LS = {sessions:'fct_sessions_v1', merge:'fct_merge_v1', levels:'fct_levels_v1'};
+const LS = {sessions:'fct_sessions_v1', merge:'fct_merge_v1', levels:'fct_levels_v1', extlib:'fct_extlib_v1'};
 
 function isoOf(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
 function parseISO(s){ const p=String(s||'').split('-').map(Number); return new Date(p[0],(p[1]||1)-1,p[2]||1); }
@@ -227,7 +234,6 @@ const LIB = [
 {id:'prone_y',n:'Prone Y raise',c:'Fuerza',p:'traccion',a:'prone y raise|prone y raises|y raise|y raises'},
 {id:'plank_shoulder_tap',n:'Plancha con toque de hombro',c:'Core',p:'core',a:'plank shoulder tap|plank shoulder taps'},
 {id:'reverse_plank',n:'Reverse plank',c:'Core',p:'core',a:'reverse plank|plancha invertida'},
-/* Gimnasia */
 {id:'pull_up',n:'Dominadas (pull-up)',c:'Gimnasia',p:'traccion',a:'pull up|pull ups|pullup|pullups|dominada|dominadas|strict pull up|pull up estricto|chin up|chin ups'},
 {id:'c2b',n:'Dominadas al pecho (chest-to-bar)',c:'Gimnasia',p:'traccion',a:'chest to bar|chest to bar pull up|c2b|dominada al pecho'},
 {id:'muscle_up',n:'Muscle-up',c:'Gimnasia',p:'traccion',a:'muscle up|muscle ups|bar muscle up|ring muscle up|muscle up en barra'},
@@ -269,7 +275,6 @@ const LIB = [
 {id:'jump_land',n:'Jump & land',c:'Gimnasia',p:'mono',a:'jump and land|jump land|salto y caida'},
 {id:'mountain_climber',n:'Mountain climber',c:'Cardio',p:'core',a:'mountain climber|mountain climbers|montain climber|escalador|escaladores'},
 {id:'jumping_jack',n:'Jumping jack',c:'Cardio',p:'mono',a:'jumping jack|jumping jacks|jumping jaks'},
-/* Cardio */
 {id:'run',n:'Carrera (run)',c:'Cardio',p:'mono',a:'run|running|correr|carrera|trote|trote progresivo|vuelta a la manzana|vueltas a la manzana|stride|strides'},
 {id:'shuttle_run',n:'Shuttle run',c:'Cardio',p:'mono',a:'shuttle run|shuttle|run pared a pared'},
 {id:'row',n:'Remo (row)',c:'Cardio',p:'mono',a:'row|rowing|remo|remo suave progresivo|rowing calories'},
@@ -279,7 +284,6 @@ const LIB = [
 {id:'double_under',n:'Doble cuerda (double under)',c:'Cardio',p:'mono',a:'double under|double unders|dubs|doble cuerda|doble salto'},
 {id:'skipping',n:'Skipping',c:'Cardio',p:'mono',a:'skipping|skiping|skipping alto|skiping alto|skipping gluteo|skipping gluteos'},
 {id:'pogo',n:'Pogo jump',c:'Cardio',p:'mono',a:'pogo|pogos'},
-/* Movilidad */
 {id:'cat_camel',n:'Cat-camel',c:'Movilidad',p:'movilidad',a:'cat camel|cat cow|gato camello'},
 {id:'wgs',n:"World's greatest stretch",c:'Movilidad',p:'movilidad',a:"world s greatest stretch|worlds greatest stretch|wgs|estiramiento del mundo"},
 {id:'inchworm',n:'Inchworm',c:'Movilidad',p:'movilidad',a:'inchworm|inch worm|inch work|oruga'},
@@ -306,7 +310,6 @@ const LIB = [
 {id:'calf_raise',n:'Elevación de talones',c:'Fuerza',p:'sentadilla',a:'calf raise|elevacion de talones|pantorillas|pantorrillas'},
 {id:'soleus_raise',n:'Soleus raise',c:'Fuerza',p:'sentadilla',a:'soleus raise|soleus raise con rodillas flexionadas|elevacion de soleo'},
 {id:'short_foot',n:'Short foot',c:'Movilidad',p:'movilidad',a:'short foot|short foot exercise|pie corto'},
-/* Estiramientos */
 {id:'quad_stretch',n:'Estiramiento de cuádriceps',c:'Estiramiento',p:'estiramiento',a:'estiramiento de cuadriceps|quad stretch|standing quadriceps stretch|cuadriceps'},
 {id:'hamstring_stretch',n:'Estiramiento de isquiotibiales',c:'Estiramiento',p:'estiramiento',a:'estiramiento de isquiotibiales|estiramiento activo de isquiotibiales|hamstring stretch|estiramiento de isquios|isquios|isquiotibiales'},
 {id:'calf_stretch',n:'Estiramiento de gemelos',c:'Estiramiento',p:'estiramiento',a:'estiramiento de gemelos|gastrocnemius stretch|calf stretch|standing calf stretch|estiramiento de gastronemios|estiramiento de pantorrillas|estiramiento de soleo y gemelo|estiramiento de gemelos y tibial anterior'},
@@ -331,14 +334,24 @@ const LIB = [
 
 const LIB_MAP = {};
 const ALIASES = [];
-LIB.forEach(e=>{
-  LIB_MAP[e.id]=e;
-  e.al = (e.a||'').split('|').map(x=>singTokens(norm(x))).filter(Boolean);
-  e.al.forEach(a=>ALIASES.push({a,id:e.id}));
-});
+function rebuildIndex(){
+  for(const k in LIB_MAP) delete LIB_MAP[k];
+  ALIASES.length=0;
+  LIB.forEach(e=>{
+    LIB_MAP[e.id]=e;
+    e.al = (e.a||'').split('|').map(x=>singTokens(norm(x))).filter(Boolean);
+    e.al.forEach(a=>ALIASES.push({a,id:e.id}));
+  });
+  ALIASES.sort((x,y)=>y.a.length-x.a.length);
+}
+try{
+  const ext = JSON.parse(localStorage.getItem(LS.extlib)||'[]');
+  ext.forEach(e=>{ if(e && e.id && !LIB.some(x=>x.id===e.id)) LIB.push(e); });
+}catch(e){}
+rebuildIndex();
 
 /* =====================================================================
-   3. ALIAS DE PROGRESIONES (variantes de la tabla de niveles)
+   3. ALIAS DE PROGRESIONES
    ===================================================================== */
 const PROG_ALIAS = {
 pull_up:['Pull-up con banda','Jumping pull-up','Pull-up estricto + lastre','Dominada con banda','Dominadas con banda'],
@@ -438,7 +451,7 @@ function canonicalOf(desc){
   const c = cleanDesc(desc);
   if(!c) return null;
   let k=c, g=0;
-  while(MERGE[k] && g++<5) k=MERGE[k];
+  while(MERGE[k] && g++<5) k = MERGE[k];
   const lib=LIB_MAP[k];
   if(lib) return {key:lib.id,name:lib.n,cat:lib.c,pat:lib.p,known:true};
   const id=findAlias(k);
@@ -518,9 +531,23 @@ function getIndex(){
   _idx = map;
   return map;
 }
+function lastUsedInfo(desc){
+  const c = canonicalOf(desc);
+  if(!c) return {never:true, days:9999, label:'nuevo', cls:''};
+  const o = getIndex().get(c.key);
+  if(!o || !o.last) return {never:true, days:9999, label:'nunca', cls:'stale'};
+  const days = daysBetween(o.last, todayISO());
+  let label, cls;
+  if(days===0){ label='hoy'; cls='recent'; }
+  else if(days===1){ label='ayer'; cls='recent'; }
+  else if(days<=7){ label=days+'d'; cls='recent'; }
+  else if(days<=30){ label=days+'d'; cls=''; }
+  else { label=fmtDate(o.last); cls='stale'; }
+  return {never:false, days, label, cls};
+}
 
 /* =====================================================================
-   6. NAVEGACIÓN / UI GENERAL
+   6. UI GENERAL
    ===================================================================== */
 const TABS = [['inicio','Inicio'],['sesiones','Sesiones'],['ejercicios','Ejercicios'],['progresiones','Progresiones'],['plan','Plan'],['generador','Generador'],['datos','Datos']];
 let ui = {tab:'inicio', qs:'', qe:'', fs:'all', esort:'freq'};
@@ -673,8 +700,9 @@ function viewEjercicios(){
         <option value="recent" ${ui.esort==='recent'?'selected':''}>Más recientes</option>
         <option value="az" ${ui.esort==='az'?'selected':''}>A-Z</option>
       </select>
+      <button class="btn" data-act="online-search">🔎 Buscar en línea</button>
     </div>
-    <p class="small muted">Cada ejercicio se cuenta por su <b>movimiento principal</b>: “9 box jumps”, “BOX JUMPS”, “box jump” y “box jump medio” son <b>Salto a cajón</b>; “Peso muerto solo repeticiones crecientes” y “Deadlift 80% PC” son <b>Peso muerto</b>; “21 hang power clean” es <b>Cargada</b>.</p>
+    <p class="small muted">Cada ejercicio se cuenta por su <b>movimiento principal</b>: “9 box jumps”, “BOX JUMPS”, “box jump medio” son <b>Salto a cajón</b>; “Peso muerto solo repeticiones crecientes” y “Deadlift 80% PC” son <b>Peso muerto</b>; “21 hang power clean” es <b>Cargada</b>.</p>
     <div id="exlist"></div>
   </div>`;
 }
@@ -806,12 +834,10 @@ function viewPlan(){
   done.filter(s=>s.date && s.date>=since).forEach(s=>entries(s).forEach(e=>{pat[e.pat]=(pat[e.pat]||0)+1;}));
   const pats = ['sentadilla','bisagra','empuje','traccion','core','mono','movilidad','estiramiento'];
   const pmax = Math.max(1,...pats.map(p=>pat[p]||0));
-
   const idx = getIndex();
   const stale = [...idx.values()]
     .filter(o=>o.known && o.pat!=='estiramiento' && o.pat!=='movilidad' && o.last && daysBetween(o.last,today)>=14)
     .sort((a,b)=>(a.last||'').localeCompare(b.last||'')).slice(0,12);
-
   const thisMon = mondayOf(today);
   const weeks = [];
   for(let i=7;i>=0;i--){
@@ -820,17 +846,14 @@ function viewPlan(){
   }
   const wmax = Math.max(1,...weeks.map(w=>w.n));
   const avg4 = weeks.slice(-4).reduce((a,w)=>a+w.n,0)/4;
-
   let h = `<div class="card"><h2>Planificación y proyección</h2>
     <p class="small muted">Crea sesiones planificadas (desde cero o con el generador), márcalas como realizadas al terminar y revisa el balance de patrones y la proyección de volumen.</p></div>`;
-
   h += `<div class="card"><h3>Próximas sesiones planificadas</h3>
     ${planned.length ? planned.map(s=>`<div class="sess" data-act="open-session" data-id="${s.id}">
       <div><div class="t">${esc(s.title)}</div><div class="m">${fmtDate(s.date)}${s.place?' · '+esc(s.place):''} · ${s.sections.reduce((a,x)=>a+x.items.length,0)} ítems</div></div>
       <span class="status planned">Planificada</span></div>`).join('')
     : '<p class="muted">No hay sesiones planificadas. Usa <b>Generador</b> o <b>+ Nueva sesión</b> y guarda como planificada.</p>'}
   </div>`;
-
   h += `<div class="card"><h3>Balance de patrones · últimos 14 días</h3>
     ${pats.map(p=>`<div class="lrow" style="grid-template-columns:1.2fr 1fr 34px">
       <span class="small">${PATL[p]}</span>
@@ -838,14 +861,12 @@ function viewPlan(){
       <span class="ct">${pat[p]||0}</span></div>`).join('')}
     <p class="small muted" style="margin:8px 0 0">Objetivo orientativo: que ningún patrón principal quede en 0 durante dos semanas.</p>
   </div>`;
-
   h += `<div class="card"><h3>Ejercicios sin usar (14+ días)</h3>
     ${stale.length ? stale.map(o=>`<div class="lrow clk" data-act="open-exercise" data-key="${esc(o.key)}">
       <div class="nm">${esc(o.name)}<small>${esc(PATL[o.pat]||o.pat)} · último ${fmtDate(o.last)} · ${daysBetween(o.last,today)} días</small></div>
       <span></span><span class="ct">${o.n}</span></div>`).join('')
     : '<p class="muted">Todo el catálogo reciente está cubierto. 👏</p>'}
   </div>`;
-
   h += `<div class="card"><h3>Volumen semanal (sesiones realizadas)</h3>
     ${weeks.map(w=>`<div class="lrow" style="grid-template-columns:90px 1fr 34px">
       <span class="small muted">${fmtDate(w.m)}</span>
@@ -928,7 +949,7 @@ let gPlan=null, gMatched=[], gWodLines=[], gCounts={};
 function viewGenerador(){
   return `<div class="card">
     <h2>Generador de sesión según el WOD</h2>
-    <p class="small muted">Un movimiento del WOD por línea. Calcula la clase completa (60 min), omite la activación específica si el WOD no es técnico y te deja cambiar, agregar o quitar ejercicios. Usa tu historial para evitar repetir.</p>
+    <p class="small muted">Un movimiento del WOD por línea. Calcula la clase completa (60 min), omite la activación específica si el WOD no es técnico y te deja cambiar, agregar o quitar ejercicios. Prioriza los ejercicios que llevan más tiempo sin usarse (chip a la derecha de cada uno).</p>
     <label>Movimientos del WOD
       <textarea id="gWod" placeholder="Ej:&#10;WOD for time&#10;1600 m Run&#10;10 Rope climbs"></textarea>
     </label>
@@ -975,13 +996,19 @@ function gUsedNames(skip){
 }
 function gPick(k,n,skip){
   const u=gUsedNames(skip), seen={};
+  const today=todayISO();
   const list = gPool(k).filter(x=>{
     const nn=norm(x[0]);
     if(seen[nn]) return false; seen[nn]=1;
     return !u.some(y=>y && (y.startsWith(nn)||nn.startsWith(y)));
   }).map(x=>{
-    const c=canonicalOf(x[0]); const cnt=c?(gCounts[c.key]||0):0;
-    return [cnt*10+Math.random()-(x[3]?6:0), x];
+    const c=canonicalOf(x[0]);
+    let days=9999;
+    if(c){
+      const o=getIndex().get(c.key);
+      if(o && o.last) days=daysBetween(o.last,today);
+    }
+    return [ -days + Math.random()*3, x ];
   }).sort((a,b)=>a[0]-b[0]).slice(0,n).map(a=>a[1]);
   return list;
 }
@@ -1031,8 +1058,10 @@ function gGen(){
   gRender();
 }
 function gRow(k,i,x){
+  const info=lastUsedInfo(x.desc);
   return `<div class="it">
     <input class="d" list="exnames" data-gk="${k}" data-gi="${i}" data-gf="desc" value="${esc(x.desc)}">
+    <span class="chip lastchip ${info.cls}" data-chip="1" title="Última vez usado">${esc(info.label)}</span>
     <input class="r" data-gk="${k}" data-gi="${i}" data-gf="reps" value="${esc(x.reps)}" placeholder="reps / tiempo">
     <button class="mini" data-act="g-swap" data-k="${k}" data-i="${i}" title="Cambiar por otro">↻</button>
     <button class="mini" data-act="g-del" data-k="${k}" data-i="${i}" title="Quitar">✕</button>
@@ -1048,7 +1077,8 @@ function gRender(){
       <span id="gt-${k}"></span></span></div>`;
     h += gPlan[k].map((x,i)=>gRow(k,i,x)).join('');
     h += `<div class="ft"><button class="mini" data-act="g-add" data-k="${k}">+ generar uno</button>
-      <button class="mini" data-act="g-man" data-k="${k}">+ manual</button></div></div>`;
+      <button class="mini" data-act="g-man" data-k="${k}">+ manual</button>
+      <button class="mini" data-act="g-online" data-k="${k}">🔎 En línea</button></div></div>`;
   });
   h += `<div class="sec"><div class="sh"><h3>WOD</h3></div>`;
   h += gWodLines.map(l=>`<div class="it"><span class="d" style="padding:5px 0">${esc(l)}</span></div>`).join('');
@@ -1113,7 +1143,151 @@ function gDownload(){
 }
 
 /* =====================================================================
-   13. DATOS
+   13. BÚSQUEDA EN LÍNEA (free-exercise-db, CC0)
+   ===================================================================== */
+let MK_DATA=null;
+
+function mapOnlineCat(it){
+  const c=String(it.category||'').toLowerCase();
+  if(c==='stretching') return 'Estiramiento';
+  if(c==='cardio'||c==='plyometrics') return 'Cardio';
+  return 'Fuerza';
+}
+function mapOnlinePat(it){
+  const c=String(it.category||'').toLowerCase();
+  const m=(Array.isArray(it.primaryMuscles)?it.primaryMuscles.join(' '):'')+' '+(Array.isArray(it.secondaryMuscles)?it.secondaryMuscles.join(' '):'');
+  if(c==='stretching') return 'estiramiento';
+  if(c==='cardio'||c==='plyometrics') return 'mono';
+  if(/quad|glute|calf|hamstring/i.test(m)) return 'sentadilla';
+  if(/lower back/i.test(m)) return 'bisagra';
+  if(/chest|shoulder|triceps/i.test(m)) return 'empuje';
+  if(/biceps|lats|upper back|forearms/i.test(m)) return 'traccion';
+  if(/abdominals|obliques/i.test(m)) return 'core';
+  return 'otro';
+}
+function mapOnlineSection(it){
+  const c=mapOnlineCat(it);
+  if(c==='Estiramiento') return 'Estiramiento';
+  if(c==='Cardio') return 'Activación general';
+  if(c==='Movilidad') return 'Movilidad';
+  return 'Fortalecimiento';
+}
+function registerExternal(item){
+  const id='ext_'+item.id;
+  if(LIB_MAP[id]) return;
+  const entry={id, n:item.name, c:mapOnlineCat(item), p:mapOnlinePat(item), a:item.name};
+  LIB.push(entry);
+  LIB_MAP[id]=entry;
+  entry.al=(entry.a||'').split('|').map(x=>singTokens(norm(x))).filter(Boolean);
+  entry.al.forEach(a=>ALIASES.push({a,id}));
+  ALIASES.sort((x,y)=>y.a.length-x.a.length);
+  try{
+    const ext=JSON.parse(localStorage.getItem(LS.extlib)||'[]');
+    if(!ext.some(x=>x.id===id)){
+      ext.push(entry);
+      localStorage.setItem(LS.extlib, JSON.stringify(ext.slice(-500)));
+    }
+  }catch(e){}
+  invalidate();
+}
+
+async function fetchExercises(){
+  if(MK_DATA) return MK_DATA;
+  try{
+    const cached=JSON.parse(localStorage.getItem('fct_mk_v1')||'null');
+    if(cached && cached.length){ MK_DATA=cached; return MK_DATA; }
+  }catch(e){}
+  const urls=[
+    'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/dist/exercises.json',
+    'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json'
+  ];
+  for(const u of urls){
+    try{
+      const r=await fetch(u);
+      if(r.ok){
+        const j=await r.json();
+        if(Array.isArray(j) && j.length){
+          MK_DATA=j;
+          try{ localStorage.setItem('fct_mk_v1', JSON.stringify(j)); }catch(e){}
+          return j;
+        }
+      }
+    }catch(e){}
+  }
+  throw new Error('No se pudo cargar la base en línea');
+}
+
+async function openOnlineSearch(sectionKey, mode){
+  openModal(`<div class="mhead"><b>Buscar ejercicios en línea</b><button class="x" data-act="close">✕</button></div>
+  <div class="mbody">
+    <p class="small muted">Datos de <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (CC0). Los ejercicios que agregues se registran en tu biblioteca local.</p>
+    <div class="tools">
+      <input id="oq" type="search" placeholder="Buscar: hip, shoulder, deadlift, mobility…">
+      <select id="op">
+        <option value="">Todos</option>
+        <option value="strength">Fuerza</option>
+        <option value="stretching">Estiramiento</option>
+        <option value="cardio">Cardio</option>
+        <option value="plyometrics">Pliométricos</option>
+      </select>
+    </div>
+    <div id="olist" class="olist"><p class="muted small">Cargando…</p></div>
+  </div>`);
+
+  try{
+    const data=await fetchExercises();
+    window.__mkData=data;
+    window.__octx={sectionKey, mode};
+    const renderList=()=>{
+      const listEl=$('#olist'); if(!listEl) return;
+      const q=norm($('#oq') ? $('#oq').value : '');
+      const cat=$('#op') ? $('#op').value : '';
+      let list=data.filter(it=>{
+        if(cat && String(it.category||'').toLowerCase()!==cat) return false;
+        if(!q) return true;
+        const mus=(Array.isArray(it.primaryMuscles)?it.primaryMuscles.join(' '):'')+' '+(Array.isArray(it.secondaryMuscles)?it.secondaryMuscles.join(' '):'');
+        return norm(it.name).includes(q)
+          || norm(mus).includes(q)
+          || norm(it.equipment||'').includes(q);
+      }).slice(0,50);
+      listEl.innerHTML=list.length
+        ? list.map(it=>`<div class="oitem">
+            <div><div class="on">${esc(it.name)}</div>
+            <div class="om">${esc((it.primaryMuscles||[]).join(', '))} · ${esc(it.category||'')} · ${esc(it.equipment||'')} · ${esc(it.level||'')}</div></div>
+            <button class="mini" data-oact="add" data-oid="${esc(it.id)}">Agregar</button>
+          </div>`).join('')
+        : '<p class="muted small">Sin resultados.</p>';
+    };
+    if($('#oq')) $('#oq').oninput=renderList;
+    if($('#op')) $('#op').onchange=renderList;
+    renderList();
+  }catch(e){
+    const listEl=$('#olist');
+    if(listEl) listEl.innerHTML='<p class="bad small">No se pudo cargar la base en línea. Revisa la conexión.</p>';
+  }
+}
+
+function addOnlineExercise(item, ctx){
+  registerExternal(item);
+  if(ctx && ctx.mode==='generator' && gPlan && gPlan[ctx.sectionKey]){
+    gPlan[ctx.sectionKey].push({desc:item.name, sets:String(gPlan.rounds[ctx.sectionKey]), reps:''});
+    closeModal();
+    gRender();
+    toast('Ejercicio agregado al plan');
+  }else{
+    const s={id:uid(), date:todayISO(), title:'Sesión con ejercicios en línea', place:'',
+      duration:'', status:'planned', notes:'Ejercicio agregado desde búsqueda en línea (free-exercise-db, CC0)',
+      sections:[{name:mapOnlineSection(item), items:[{desc:item.name, sets:'', reps:''}]}]};
+    sessions.push(s);
+    saveSessions();
+    closeModal();
+    render();
+    toast('Sesión planificada creada');
+  }
+}
+
+/* =====================================================================
+   14. DATOS
    ===================================================================== */
 function viewDatos(){
   const unknown = [...getIndex().values()].filter(o=>!o.known).sort((a,b)=>b.n-a.n).slice(0,40);
@@ -1126,8 +1300,10 @@ function viewDatos(){
       <button class="btn" id="exp">⬇ Exportar respaldo (JSON)</button>
       <button class="btn" id="csv">⬇ Exportar CSV</button>
       <button class="btn" id="seed">Cargar sesiones de ejemplo</button>
+      <button class="btn ghost" id="clearmk">Borrar caché búsqueda en línea</button>
       <button class="btn ghost" id="reset">Borrar todo</button>
     </div>
+    <p class="small muted" style="margin-top:10px">Búsqueda en línea: datos de <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (CC0).</p>
   </div>
   <div class="card">
     <h3>Importar</h3>
@@ -1220,6 +1396,12 @@ function bindDatos(){
   };
   const s=$('#seed');
   if(s) s.onclick=()=>{ const r=importObjects(SAMPLE); invalidate(); render(); toast('Ejemplo cargado ('+r.add+')'); };
+  const cm=$('#clearmk');
+  if(cm) cm.onclick=()=>{
+    try{ localStorage.removeItem('fct_mk_v1'); }catch(e){}
+    MK_DATA=null;
+    toast('Caché de búsqueda en línea borrada');
+  };
   const rs=$('#reset');
   if(rs) rs.onclick=()=>{ if(confirm('¿Borrar todas las sesiones, fusiones y niveles de este navegador?')){ sessions=[]; MERGE={}; LEVELS={}; saveMerge(); saveLevels(); saveSessions(); render(); } };
 }
@@ -1289,7 +1471,7 @@ const SAMPLE = [
 ];
 
 /* =====================================================================
-   14. EDITOR / MODALES DE SESIÓN
+   15. EDITOR / MODALES DE SESIÓN
    ===================================================================== */
 function editorHTML(d, isNew){
   const secs = (d.sections||[]).map((s,si)=>`
@@ -1406,7 +1588,7 @@ function openSession(id){
 }
 
 /* =====================================================================
-   15. EVENTOS GLOBALES
+   16. EVENTOS GLOBALES
    ===================================================================== */
 document.addEventListener('click', e=>{
   const lvBtn = e.target.closest('[data-level]');
@@ -1415,6 +1597,16 @@ document.addEventListener('click', e=>{
     if(levelOf(id)===idx) delete LEVELS[id]; else LEVELS[id]=idx;
     saveLevels();
     if(!$('#modal').hidden){ openExercise(id); } else { render(); }
+    return;
+  }
+  const oact = e.target.closest('[data-oact]');
+  if(oact){
+    if(oact.dataset.oact==='add'){
+      const id=oact.dataset.oid;
+      const data=window.__mkData||[];
+      const item=data.find(x=>x.id===id);
+      if(item) addOnlineExercise(item, window.__octx);
+    }
     return;
   }
   const tabBtn = e.target.closest('[data-tab]');
@@ -1461,13 +1653,25 @@ document.addEventListener('click', e=>{
     case 'g-del': gDel(el.dataset.k, +el.dataset.i); break;
     case 'g-add': gAdd(el.dataset.k); break;
     case 'g-man': gMan(el.dataset.k); break;
+    case 'g-online': openOnlineSearch(el.dataset.k, 'generator'); break;
+    case 'online-search': openOnlineSearch(null, 'session'); break;
   }
 });
 document.addEventListener('input', e=>{
   const t=e.target;
   if(t.id==='sq'){ ui.qs=t.value; renderSList(); }
   else if(t.id==='eq'){ ui.qe=t.value; renderExList(); }
-  else if(t.dataset.gk && gPlan){ gPlan[t.dataset.gk][+t.dataset.gi][t.dataset.gf]=t.value; }
+  else if(t.dataset.gk && gPlan){
+    gPlan[t.dataset.gk][+t.dataset.gi][t.dataset.gf]=t.value;
+    if(t.dataset.gf==='desc'){
+      const chip=t.parentElement.querySelector('.lastchip');
+      if(chip){
+        const info=lastUsedInfo(t.value);
+        chip.textContent=info.label;
+        chip.className='chip lastchip'+((info.cls)?' '+info.cls:'');
+      }
+    }
+  }
   else if(t.dataset.rk && gPlan){ gSetRounds(t.dataset.rk, Math.max(1,+t.value||1)); gTl(); }
 });
 document.addEventListener('change', e=>{
@@ -1481,7 +1685,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
 $('#modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
 
 /* =====================================================================
-   16. ARRANQUE
+   17. ARRANQUE
    ===================================================================== */
 render();
 </script>
