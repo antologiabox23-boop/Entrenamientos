@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Box Trainer · Entrenamientos</title>
-<meta name="description" content="Gestión, planificación y seguimiento de entrenamientos. Almacén de ejercicios con frecuencia de uso y evita la rutina.">
+<meta name="description" content="Gestión, planificación y seguimiento de entrenamientos. PDF, almacén de ejercicios y evita la rutina.">
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box}
@@ -241,7 +241,7 @@ const LIB = [
 {id:'front_rack_hold',n:'Front rack hold',c:'Fuerza',p:'sentadilla',a:'front rack hold'},
 {id:'scap_push',n:'Scapular push-up',c:'Fuerza',p:'empuje',a:'scapular push up|scapular plank'},
 {id:'floor_pullover',n:'Floor pullover',c:'Fuerza',p:'traccion',a:'floor pullover|pullover con disco'},
-{id:'prone_y',n:'Prone Y raise',c:'Fuerza',p:'traccion',a:'prone y raise|prone y raises|y raise|y raises'},
+{id:'prone_y',n:'Prone Y raise',c:'Fuerza',p:'traccion',a:'prone y raise|prone y raises|y raise|y raises|prone y t o raises|y t o raises'},
 {id:'plank_shoulder_tap',n:'Plancha con toque de hombro',c:'Core',p:'core',a:'plank shoulder tap|plank shoulder taps'},
 {id:'reverse_plank',n:'Reverse plank',c:'Core',p:'core',a:'reverse plank|plancha invertida'},
 {id:'pull_up',n:'Dominadas (pull-up)',c:'Gimnasia',p:'traccion',a:'pull up|pull ups|pullup|pullups|dominada|dominadas|strict pull up|pull up estricto|chin up|chin ups'},
@@ -252,7 +252,7 @@ const LIB = [
 {id:'ring_row',n:'Remo en anillas',c:'Gimnasia',p:'traccion',a:'ring row|ring rows|remo en anillas'},
 {id:'ring_dip',n:'Fondos en anillas',c:'Gimnasia',p:'empuje',a:'ring dip|ring dips|fondos en anillas|ring dip negativo'},
 {id:'dip',n:'Fondos (dip)',c:'Gimnasia',p:'empuje',a:'dip|dips|fondos|fondos en paralelas'},
-{id:'push_up',n:'Flexiones (push-up)',c:'Gimnasia',p:'empuje',a:'push up|push ups|pushup|flexiones|flexion|lagartijas|push up lento'},
+{id:'push_up',n:'Flexiones (push-up)',c:'Gimnasia',p:'empuje',a:'push up|push ups|pushup|flexiones|flexion|lagartijas|push up lento|yoga push up|yoga pushup'},
 {id:'hspu',n:'Handstand push-up',c:'Gimnasia',p:'empuje',a:'handstand push up|hspu|flexiones en pino|pike hold|pike push up'},
 {id:'handstand',n:'Handstand',c:'Gimnasia',p:'empuje',a:'handstand|handstand hold|handstand walk|pino|parada de manos|kick up|kick up a pared|pino a pared'},
 {id:'wall_walk',n:'Wall walk',c:'Gimnasia',p:'empuje',a:'wall walk|wall walk parcial|wall walk completo|wall walk toque de pecho|inclinacion contra pared'},
@@ -263,7 +263,7 @@ const LIB = [
 {id:'arch',n:'Arch hold',c:'Core',p:'core',a:'arch hold'},
 {id:'dead_bug',n:'Dead bug',c:'Core',p:'core',a:'dead bug|deadbug|dead bug con presion'},
 {id:'bird_dog',n:'Bird dog',c:'Core',p:'core',a:'bird dog|bird dog con pausa'},
-{id:'sit_up',n:'Abdominales (sit-up)',c:'Core',p:'core',a:'sit up|sit ups|abdominal|abdominales|abmat sit up|ambat sit up|abmat|crunch|crunches'},
+{id:'sit_up',n:'Abdominales (sit-up)',c:'Core',p:'core',a:'sit up|sit ups|abdominal|abdominales|abmat sit up|ambat sit up|abmat|crunch|crunches|bicycle crunches|bicycle crunch'},
 {id:'ghd_sit_up',n:'GHD sit-up',c:'Core',p:'core',a:'ghd sit up|ghd|ghd situp'},
 {id:'v_up',n:'V-up',c:'Core',p:'core',a:'v up|v ups'},
 {id:'l_sit',n:'L-sit',c:'Core',p:'core',a:'l sit|l sit tuck|hanging l sit|l sit hang'},
@@ -279,9 +279,9 @@ const LIB = [
 {id:'crab_walk',n:'Crab walk',c:'Gimnasia',p:'core',a:'crab walk|paseo de cangrejo'},
 {id:'gorilla_row',n:'Gorilla row',c:'Gimnasia',p:'traccion',a:'gorilla row|gorilla rows'},
 {id:'wall_slide',n:'Wall slide escapular',c:'Movilidad',p:'movilidad',a:'wall slide|wall slide scapular|deslizamiento en pared'},
-{id:'spider_plank',n:'Spider plank',c:'Core',p:'core',a:'spider plank'},
+{id:'spider_plank',n:'Spider plank',c:'Core',p:'core',a:'spider plank|plank toe touch|plancha toque de pie'},
 {id:'squat_jack',n:'Squat jack',c:'Cardio',p:'mono',a:'squat jack|squat jacks'},
-{id:'burpee',n:'Burpee',c:'Cardio',p:'mono',a:'burpee|burpees|burpee over bar|burpee over the bar|burpee over plate|burpee box jump over'},
+{id:'burpee',n:'Burpee',c:'Cardio',p:'mono',a:'burpee|burpees|burpee over bar|burpee over the bar|burpee over plate|burpee box jump over|half burpee'},
 {id:'jump_land',n:'Jump & land',c:'Gimnasia',p:'mono',a:'jump and land|jump land|salto y caida'},
 {id:'mountain_climber',n:'Mountain climber',c:'Cardio',p:'core',a:'mountain climber|mountain climbers|montain climber|escalador|escaladores'},
 {id:'jumping_jack',n:'Jumping jack',c:'Cardio',p:'mono',a:'jumping jack|jumping jacks|jumping jaks'},
@@ -360,7 +360,7 @@ const MAIN_SET = new Set([
   'farmer_carry','suitcase_carry','turkish'
 ]);
 const SPECIFICA_SET = new Set(['snatch_balance','jump_land','false_grip','support_hold','kip_swing']);
-const ACTIVACION_PATTERNS = /(band|passthrough|pass_through|dislocate|glute_bridge|hip_abduction|calf_raise|soleus_raise|tibialis|inchworm|bear_crawl|crab_walk|glute_kick|leg_swing|skipping|pogo|jumping_jack|squat_jack|short_foot|leg_swing)/i;
+const ACTIVACION_PATTERNS = /(band|passthrough|pass_through|dislocate|glute_bridge|hip_abduction|calf_raise|soleus_raise|tibialis|inchworm|bear_crawl|crab_walk|glute_kick|leg_swing|skipping|pogo|jumping_jack|squat_jack|short_foot)/i;
 
 function tipoOf(e){
   if(e.tipo) return e.tipo;
@@ -387,7 +387,7 @@ const TIPOL = Object.fromEntries(TIPOS);
 const PATL={sentadilla:'Sentadilla/piernas',bisagra:'Bisagra',empuje:'Empuje',traccion:'Tracción',core:'Core',mono:'Monoestructural',movilidad:'Movilidad',estiramiento:'Estiramiento',otro:'Otro'};
 
 /* =====================================================================
-   4. CARGA DE LA BIBLIOTECA Y PERSISTENCIA DE CAMBIOS
+   4. CARGA DE LA BIBLIOTECA
    ===================================================================== */
 const LIB_MAP = {};
 const ALIASES = [];
@@ -405,12 +405,10 @@ function rebuildIndex(){
 }
 
 function loadLibOverrides(){
-  // 1. Cargar extlib (ejercicios agregados desde búsqueda en línea en versiones anteriores)
   try{
     const ext = JSON.parse(localStorage.getItem(LS.extlib)||'[]');
     ext.forEach(e=>{ if(e && e.id && !LIB.some(x=>x.id===e.id)) LIB.push(e); });
   }catch(e){}
-  // 2. Aplicar diff: deleted, edited, added
   try{
     const d = JSON.parse(localStorage.getItem(LS.lib)||'{}') || {};
     if(Array.isArray(d.deleted)){
@@ -470,7 +468,6 @@ function libDelete(id){
   saveLibDiff(d);
   const i = LIB.findIndex(e=>e.id===id);
   if(i>=0) LIB.splice(i,1);
-  // también quitar de extlib si estaba ahí (compatibilidad)
   try{
     const ext = JSON.parse(localStorage.getItem(LS.extlib)||'[]');
     const ext2 = ext.filter(e=>e.id!==id);
@@ -676,7 +673,97 @@ function lastUsedInfo(desc){
 }
 
 /* =====================================================================
-   8. UI GENERAL
+   8. PDF (jsPDF + AutoTable, carga diferida)
+   ===================================================================== */
+const PDF_LIBS = {
+  jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  autotable: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'
+};
+function loadScript(src){
+  return new Promise((resolve,reject)=>{
+    if(document.querySelector('script[src="'+src+'"]')) return resolve();
+    const s=document.createElement('script');
+    s.src=src;
+    s.onload=()=>resolve();
+    s.onerror=()=>reject(new Error('No se pudo cargar '+src));
+    document.head.appendChild(s);
+  });
+}
+async function ensurePdfLibs(){
+  if(!window.jspdf) await loadScript(PDF_LIBS.jspdf);
+  if(!window.jspdf.jsPDF.prototype.autoTable) await loadScript(PDF_LIBS.autotable);
+}
+async function downloadSessionPDF(session){
+  try{
+    await ensurePdfLibs();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const M = 15;
+    let y = 18;
+
+    // Título en mayúsculas
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(14);
+    doc.text(String(session.title||'ENTRENAMIENTO').toUpperCase(), M, y);
+    y += 7;
+
+    // Fecha DD/MM/AAAA
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(11);
+    if(session.date){
+      const d = session.date.split('-').reverse().join('/');
+      doc.text(d, M, y);
+      y += 5;
+    }
+    // Duración
+    if(session.duration){
+      doc.text(String(session.duration), M, y);
+      y += 5;
+    }
+    // Lugar
+    if(session.place){
+      doc.text(String(session.place), M, y);
+      y += 5;
+    }
+    y += 4;
+
+    // Secciones
+    for(const sec of (session.sections||[])){
+      if(y > 250){ doc.addPage(); y = 18; }
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(11);
+      doc.text(String(sec.name||'SECCION').toUpperCase(), M, y);
+      y += 3;
+      const rows = (sec.items||[]).map(it => [it.desc||'', it.sets||'', it.reps||'']);
+      if(rows.length){
+        doc.autoTable({
+          startY: y,
+          head: [],
+          body: rows,
+          theme: 'grid',
+          styles: { fontSize: 10, cellPadding: 1.5, lineColor: [180,180,180], lineWidth: 0.2, textColor: [20,20,20] },
+          columnStyles: {
+            0: { cellWidth: 'auto' },
+            1: { cellWidth: 22, halign: 'center' },
+            2: { cellWidth: 42 }
+          },
+          margin: { left: M, right: M }
+        });
+        y = doc.lastAutoTable.finalY + 6;
+      } else {
+        y += 4;
+      }
+    }
+
+    const base = (session.title||'entrenamiento').replace(/[^\w\s\-]+/g,'').trim().replace(/\s+/g,'_') || 'entrenamiento';
+    doc.save(base + '.pdf');
+  }catch(err){
+    alert('No se pudo generar el PDF: '+err.message+'. Verifica tu conexión a internet.');
+  }
+}
+
+/* =====================================================================
+   9. UI GENERAL
    ===================================================================== */
 const TABS = [['inicio','Inicio'],['sesiones','Sesiones'],['ejercicios','Ejercicios'],['almacen','Almacén'],['progresiones','Progresiones'],['plan','Plan'],['generador','Generador'],['datos','Datos']];
 let ui = {tab:'inicio', qs:'', qe:'', fs:'all', esort:'freq', atipo:'activacion', aq:''};
@@ -711,7 +798,7 @@ function render(){
 }
 
 /* =====================================================================
-   9. VISTA INICIO
+   10. VISTA INICIO
    ===================================================================== */
 function viewInicio(){
   const done = sessions.filter(s=>s.status==='done');
@@ -721,7 +808,24 @@ function viewInicio(){
   const last = dates[dates.length-1]||'';
   const thisWeek = mondayOf(todayISO());
   const weekCount = done.filter(s=>s.date && s.date>=thisWeek).length;
-  const top = [...idx.values()].sort((a,b)=>b.n-a.n).slice(0,6);
+
+  /* TOP 3 más usados y TOP 3 menos usados */
+  const allUsed = [...idx.values()].sort((a,b)=>{
+    if(b.n!==a.n) return b.n-a.n;
+    return a.name.localeCompare(b.name);
+  });
+  const top3 = allUsed.slice(0,3);
+  const top3Keys = new Set(top3.map(o=>o.key));
+  const bottom3 = allUsed
+    .filter(o=>!top3Keys.has(o.key))
+    .sort((a,b)=>{
+      if(a.n!==b.n) return a.n-b.n;
+      return a.name.localeCompare(b.name);
+    })
+    .slice(0,3);
+  const topMax = Math.max(1, ...top3.map(o=>o.n));
+  const bottomMax = Math.max(1, ...bottom3.map(o=>o.n));
+
   const since = addDays(todayISO(),-13);
   const pat = {};
   done.filter(s=>s.date && s.date>=since).forEach(s=>entries(s).forEach(e=>{pat[e.pat]=(pat[e.pat]||0)+1;}));
@@ -750,12 +854,22 @@ function viewInicio(){
     </div>
   </div>`;
 
+  const renderRowTop = (o) => `<div class="lrow clk" data-act="open-exercise" data-key="${esc(o.key)}">
+    <div class="nm">${esc(o.name)}<small>${esc(o.cat)} · último ${fmtDate(o.last)}${PROG[o.key]&&levelOf(o.key)>=0?' · nivel: '+esc(PROG[o.key].steps[levelOf(o.key)]):''}</small></div>
+    <div class="barwrap"><i style="width:${Math.max(6,Math.round(o.n/topMax*100))}%"></i></div>
+    <span class="ct">${o.n}</span></div>`;
+  const renderRowBottom = (o) => `<div class="lrow clk" data-act="open-exercise" data-key="${esc(o.key)}">
+    <div class="nm">${esc(o.name)}<small>${esc(o.cat)} · último ${fmtDate(o.last)}${PROG[o.key]&&levelOf(o.key)>=0?' · nivel: '+esc(PROG[o.key].steps[levelOf(o.key)]):''}</small></div>
+    <div class="barwrap green"><i style="width:${Math.max(6,Math.round(o.n/bottomMax*100))}%"></i></div>
+    <span class="ct">${o.n}</span></div>`;
+
   h += `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
-    <div class="card"><h3>Más usados (todo el historial)</h3>
-      ${top.length? top.map(o=>`<div class="lrow clk" data-act="open-exercise" data-key="${esc(o.key)}">
-        <div class="nm">${esc(o.name)}<small>${esc(o.cat)} · último ${fmtDate(o.last)}${PROG[o.key]&&levelOf(o.key)>=0?' · nivel: '+esc(PROG[o.key].steps[levelOf(o.key)]):''}</small></div>
-        <div class="barwrap"><i style="width:${Math.max(6,Math.round(o.n/top[0].n*100))}%"></i></div>
-        <span class="ct">${o.n}</span></div>`).join('') : '<p class="muted">Sin datos todavía. Importa sesiones o crea una nueva.</p>'}
+    <div class="card">
+      <h3>Top 3 más usados</h3>
+      ${top3.length? top3.map(renderRowTop).join('') : '<p class="muted">Sin datos todavía. Importa sesiones o crea una nueva.</p>'}
+      <h3 style="margin-top:14px">Top 3 menos usados</h3>
+      ${bottom3.length? bottom3.map(renderRowBottom).join('') : '<p class="muted">—</p>'}
+      <p class="small muted" style="margin:8px 0 0">Si los menos usados llevan tiempo sin aparecer, son candidatos para variar la rutina.</p>
     </div>
     <div class="card"><h3>Balance de patrones (14 días)</h3>
       ${pats.map(p=>`<div class="lrow" style="grid-template-columns:1.2fr 1fr 34px">
@@ -773,7 +887,7 @@ function viewInicio(){
 }
 
 /* =====================================================================
-   10. VISTA SESIONES
+   11. VISTA SESIONES
    ===================================================================== */
 function viewSesiones(){
   return `<div class="card">
@@ -817,7 +931,7 @@ function renderSList(){
 }
 
 /* =====================================================================
-   11. VISTA EJERCICIOS
+   12. VISTA EJERCICIOS
    ===================================================================== */
 function viewEjercicios(){
   return `<div class="card">
@@ -832,7 +946,7 @@ function viewEjercicios(){
       <button class="btn" data-tab="almacen">📦 Almacén</button>
       <button class="btn" data-act="online-search">🔎 Buscar en línea</button>
     </div>
-    <p class="small muted">Cada ejercicio se cuenta por su <b>movimiento principal</b>: “9 box jumps”, “BOX JUMPS”, “box jump medio” son <b>Salto a cajón</b>; “Peso muerto solo repeticiones crecientes” y “Deadlift 80% PC” son <b>Peso muerto</b>; “21 hang power clean” es <b>Cargada</b>. Para crear, editar o eliminar ejercicios del catálogo, ve a <b>Almacén</b>.</p>
+    <p class="small muted">Cada ejercicio se cuenta por su <b>movimiento principal</b>: “9 box jumps”, “BOX JUMPS”, “box jump medio” son <b>Salto a cajón</b>; “Peso muerto solo repeticiones crecientes” y “Deadlift 80% PC” son <b>Peso muerto</b>; “21 hang power clean” es <b>Cargada</b>.</p>
     <div id="exlist"></div>
   </div>`;
 }
@@ -923,7 +1037,7 @@ function openExercise(key){
 }
 
 /* =====================================================================
-   12. VISTA ALMACÉN
+   13. VISTA ALMACÉN
    ===================================================================== */
 function viewAlmacen(){
   return `<div class="card">
@@ -1043,7 +1157,7 @@ function openExerciseEditor(entry){
 }
 
 /* =====================================================================
-   13. VISTA PROGRESIONES
+   14. VISTA PROGRESIONES
    ===================================================================== */
 function viewProgresiones(){
   let h = `<div class="card">
@@ -1073,7 +1187,7 @@ function viewProgresiones(){
 }
 
 /* =====================================================================
-   14. VISTA PLAN
+   15. VISTA PLAN
    ===================================================================== */
 function viewPlan(){
   const planned = sessions.filter(s=>s.status==='planned').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
@@ -1129,7 +1243,7 @@ function viewPlan(){
 }
 
 /* =====================================================================
-   15. GENERADOR DE SESIÓN SEGÚN WOD
+   16. GENERADOR DE SESIÓN SEGÚN WOD
    ===================================================================== */
 const R='por lado';
 const GEN={
@@ -1336,6 +1450,7 @@ function gRender(){
   h += `<div class="row" style="margin-top:14px">
     <button class="btn primary" data-act="g-save">Guardar como realizada</button>
     <button class="btn" data-act="g-plan">Guardar como planificada</button>
+    <button class="btn" data-act="g-pdf">⬇ PDF</button>
     <button class="btn ghost" data-act="g-dl">Descargar JSON</button>
   </div></div>`;
   out.innerHTML = h;
@@ -1358,8 +1473,7 @@ function gSwap(k,i){ const x=gPlan[k][i]; const p=gPick(k,1,x); if(!p.length){ t
 function gDel(k,i){ gPlan[k].splice(i,1); gRender(); }
 function gAdd(k){ const p=gPick(k,1); if(!p.length){ toast('No quedan más ejercicios sin repetir'); return; } gPlan[k].push(gIt(p[0], gPlan.rounds[k])); gRender(); }
 function gMan(k){ gPlan[k].push({desc:'',sets:String(gPlan.rounds[k]),reps:''}); gRender(); const ins=$$('#gOut [data-gk="'+k+'"]').filter(x=>x.dataset.gf==='desc'); if(ins.length) ins[ins.length-1].focus(); }
-function gSession(status){
-  if(!gPlan){ toast('Genera primero la sesión'); return; }
+function gBuildSession(status){
   const d = $('#gDate').value || todayISO();
   const secs=[];
   const NAMES={act:'ACTIVACION GENERAL',mov:'MOVILIDAD',fort:'FORTALECIMIENTO / CORE',esp:'ACTIVACION ESPECIFICA',est:'ESTIRAMIENTO'};
@@ -1370,11 +1484,23 @@ function gSession(status){
   });
   secs.push({name:'WOD',items:gWodLines.map(l=>({desc:l,sets:'',reps:''}))});
   secs.push({name:'ESTIRAMIENTO',items:gPlan.est.map(x=>({desc:x.desc,sets:String(x.sets||''),reps:x.reps||''}))});
-  const s={id:uid(),date:d,title:$('#gTitle').value||('Entrenamiento '+fmtDate(d)),place:$('#gPlace').value||'',duration:String($('#gTotal').value||60),
+  return {
+    id:uid(), date:d, title:$('#gTitle').value||('Entrenamiento '+fmtDate(d)),
+    place:$('#gPlace').value||'', duration:String($('#gTotal').value||60),
     notes:'Generado según WOD'+(gMatched.length?'. Énfasis: '+gMatched.map(p=>p.n).join(', '):''),
-    status, sections:secs, createdAt:new Date().toISOString()};
+    status, sections:secs, createdAt:new Date().toISOString()
+  };
+}
+function gSession(status){
+  if(!gPlan){ toast('Genera primero la sesión'); return; }
+  const s = gBuildSession(status);
   sessions.push(s); saveSessions();
   toast('Sesión guardada'); ui.tab='sesiones'; render();
+}
+function gPDF(){
+  if(!gPlan){ toast('Genera primero la sesión'); return; }
+  const s = gBuildSession('planned');
+  downloadSessionPDF(s);
 }
 function gDownload(){
   if(!gPlan){ toast('Genera primero la sesión'); return; }
@@ -1393,7 +1519,7 @@ function gDownload(){
 }
 
 /* =====================================================================
-   16. BÚSQUEDA EN LÍNEA (free-exercise-db, CC0)
+   17. BÚSQUEDA EN LÍNEA (free-exercise-db, CC0)
    ===================================================================== */
 let MK_DATA=null;
 
@@ -1537,7 +1663,7 @@ function addOnlineExercise(item, ctx){
 }
 
 /* =====================================================================
-   17. DATOS
+   18. DATOS
    ===================================================================== */
 function viewDatos(){
   const unknown = [...getIndex().values()].filter(o=>!o.known).sort((a,b)=>b.n-a.n).slice(0,40);
@@ -1553,7 +1679,7 @@ function viewDatos(){
       <button class="btn ghost" id="clearmk">Borrar caché búsqueda en línea</button>
       <button class="btn ghost" id="reset">Borrar todo</button>
     </div>
-    <p class="small muted" style="margin-top:10px">Búsqueda en línea: datos de <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (CC0).</p>
+    <p class="small muted" style="margin-top:10px">Búsqueda en línea: datos de <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (CC0). PDF: jsPDF + AutoTable.</p>
   </div>
   <div class="card">
     <h3>Importar</h3>
@@ -1625,8 +1751,7 @@ function bindDatos(){
   };
   const e=$('#exp');
   if(e) e.onclick=()=>{
-    const payload={app:'fctrainer',version:1,exportedAt:new Date().toISOString(),sessions,levels:LEVELS,
-      libDiff:getLibDiff()};
+    const payload={app:'fctrainer',version:1,exportedAt:new Date().toISOString(),sessions,levels:LEVELS,libDiff:getLibDiff()};
     const bl=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='box-trainer-respaldo-'+todayISO()+'.json'; a.click();
     URL.revokeObjectURL(a.href);
@@ -1726,7 +1851,7 @@ const SAMPLE = [
 ];
 
 /* =====================================================================
-   18. EDITOR / MODALES DE SESIÓN
+   19. EDITOR / MODALES DE SESIÓN
    ===================================================================== */
 function editorHTML(d, isNew){
   const secs = (d.sections||[]).map((s,si)=>`
@@ -1838,15 +1963,15 @@ function openSession(id){
     <button class="btn ghost" data-act="del-session" data-id="${s.id}">Eliminar</button>
     <button class="btn ghost" data-act="dup-session" data-id="${s.id}">Duplicar</button>
     <button class="btn ghost" data-act="toggle-status" data-id="${s.id}">${s.status==='done'?'Marcar planificada':'Marcar realizada'}</button>
+    <button class="btn" data-act="pdf-session" data-id="${s.id}">⬇ PDF</button>
     <button class="btn primary" data-act="edit-session" data-id="${s.id}">Editar</button>
   </div>`);
 }
 
 /* =====================================================================
-   19. EVENTOS GLOBALES
+   20. EVENTOS GLOBALES
    ===================================================================== */
 document.addEventListener('click', e=>{
-  // Nivel de progresión
   const lvBtn = e.target.closest('[data-level]');
   if(lvBtn){
     const id=lvBtn.dataset.level, idx=+lvBtn.dataset.idx;
@@ -1855,7 +1980,6 @@ document.addEventListener('click', e=>{
     if(!$('#modal').hidden){ openExercise(id); } else { render(); }
     return;
   }
-  // Añadir ejercicio de búsqueda en línea
   const oact = e.target.closest('[data-oact]');
   if(oact){
     if(oact.dataset.oact==='add'){
@@ -1866,13 +1990,10 @@ document.addEventListener('click', e=>{
     }
     return;
   }
-  // Pestañas del almacén
   const atipoBtn = e.target.closest('[data-atipo]');
   if(atipoBtn){ ui.atipo = atipoBtn.dataset.atipo; ui.aq=''; const q=$('#aq'); if(q) q.value=''; render(); return; }
-  // Pestañas principales
   const tabBtn = e.target.closest('[data-tab]');
   if(tabBtn){ ui.tab = tabBtn.dataset.tab; render(); return; }
-  // Acciones
   const el = e.target.closest('[data-act]');
   if(!el) return;
   const a = el.dataset.act;
@@ -1904,12 +2025,14 @@ document.addEventListener('click', e=>{
       s.status = s.status==='done'?'planned':'done'; saveSessions(); closeModal(); render(); toast('Estado actualizado');
       break;
     }
+    case 'pdf-session': { const s=sessions.find(x=>x.id===id); if(s) downloadSessionPDF(s); break; }
     case 'close': closeModal(); break;
     case 'open-exercise': openExercise(el.dataset.key); break;
     case 'unmerge': { delete MERGE[el.dataset.key]; saveMerge(); invalidate(); render(); toast('Fusión deshecha'); break; }
     case 'g-gen': gGen(); break;
     case 'g-save': gSession('done'); break;
     case 'g-plan': gSession('planned'); break;
+    case 'g-pdf': gPDF(); break;
     case 'g-dl': gDownload(); break;
     case 'g-swap': gSwap(el.dataset.k, +el.dataset.i); break;
     case 'g-del': gDel(el.dataset.k, +el.dataset.i); break;
@@ -1917,7 +2040,6 @@ document.addEventListener('click', e=>{
     case 'g-man': gMan(el.dataset.k); break;
     case 'g-online': openOnlineSearch(el.dataset.k, 'generator'); break;
     case 'online-search': openOnlineSearch(null, 'session'); break;
-    /* Almacén */
     case 'ex-new': openExerciseEditor(null); break;
     case 'ex-edit': { const entry = LIB.find(x=>x.id===el.dataset.id); if(entry) openExerciseEditor(entry); break; }
     case 'ex-del': {
@@ -1981,7 +2103,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
 $('#modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
 
 /* =====================================================================
-   20. ARRANQUE
+   21. ARRANQUE
    ===================================================================== */
 render();
 </script>
