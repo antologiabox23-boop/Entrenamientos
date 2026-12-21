@@ -114,6 +114,10 @@ td.n{text-align:right;white-space:nowrap;color:var(--mut)}
 .atabs .tab{font-size:12px;padding:5px 10px}
 .atabs .tab .cnt{font-size:11px;color:var(--mut);margin-left:4px}
 .atabs .tab.on .cnt{color:rgba(255,255,255,.7)}
+.catblock{margin-top:6px}
+.catblock:first-of-type{margin-top:0}
+.catlabel{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:700;margin:8px 0 2px}
+.catblock:first-of-type .catlabel{margin-top:0}
 @media(max-width:560px){.eitem{grid-template-columns:1fr 52px 88px 30px}.it .r{width:100px}}
 </style>
 </head>
@@ -701,13 +705,11 @@ async function downloadSessionPDF(session){
     const M = 15;
     let y = 18;
 
-    // Título en mayúsculas
     doc.setFont('helvetica','bold');
     doc.setFontSize(14);
     doc.text(String(session.title||'ENTRENAMIENTO').toUpperCase(), M, y);
     y += 7;
 
-    // Fecha DD/MM/AAAA
     doc.setFont('helvetica','normal');
     doc.setFontSize(11);
     if(session.date){
@@ -715,19 +717,10 @@ async function downloadSessionPDF(session){
       doc.text(d, M, y);
       y += 5;
     }
-    // Duración
-    if(session.duration){
-      doc.text(String(session.duration), M, y);
-      y += 5;
-    }
-    // Lugar
-    if(session.place){
-      doc.text(String(session.place), M, y);
-      y += 5;
-    }
+    if(session.duration){ doc.text(String(session.duration), M, y); y += 5; }
+    if(session.place){ doc.text(String(session.place), M, y); y += 5; }
     y += 4;
 
-    // Secciones
     for(const sec of (session.sections||[])){
       if(y > 250){ doc.addPage(); y = 18; }
       doc.setFont('helvetica','bold');
@@ -809,22 +802,26 @@ function viewInicio(){
   const thisWeek = mondayOf(todayISO());
   const weekCount = done.filter(s=>s.date && s.date>=thisWeek).length;
 
-  /* TOP 3 más usados y TOP 3 menos usados */
-  const allUsed = [...idx.values()].sort((a,b)=>{
-    if(b.n!==a.n) return b.n-a.n;
-    return a.name.localeCompare(b.name);
-  });
-  const top3 = allUsed.slice(0,3);
-  const top3Keys = new Set(top3.map(o=>o.key));
-  const bottom3 = allUsed
-    .filter(o=>!top3Keys.has(o.key))
-    .sort((a,b)=>{
-      if(a.n!==b.n) return a.n-b.n;
-      return a.name.localeCompare(b.name);
-    })
-    .slice(0,3);
-  const topMax = Math.max(1, ...top3.map(o=>o.n));
-  const bottomMax = Math.max(1, ...bottom3.map(o=>o.n));
+  /* Top 2 por categoría de progresión: gimnásticos, levantamiento y resistencia */
+  const progCats = ['gimnastic','weightlifting','resistance'];
+  const progCatLabels = {gimnastic:'Gimnásticos', weightlifting:'Levantamiento', resistance:'Resistencia'};
+  const allUsed = [...idx.values()];
+  const allProg = allUsed.filter(o => PROG[o.key]);
+  const pickCat = (items, dir) => {
+    const out = {};
+    progCats.forEach(cat => {
+      const arr = items.filter(o => PROG[o.key] && PROG[o.key].cat === cat);
+      arr.sort((a,b) => dir==='top' ? ((b.n-a.n)||a.name.localeCompare(b.name)) : ((a.n-b.n)||a.name.localeCompare(b.name)));
+      out[cat] = arr.slice(0,2);
+    });
+    return out;
+  };
+  const topByCat = pickCat(allProg, 'top');
+  const topKeys = new Set();
+  progCats.forEach(cat => topByCat[cat].forEach(o => topKeys.add(o.key)));
+  const bottomByCat = pickCat(allProg.filter(o => !topKeys.has(o.key)), 'bottom');
+  const topMax = Math.max(1, ...progCats.flatMap(c => topByCat[c].map(o => o.n)));
+  const bottomMax = Math.max(1, ...progCats.flatMap(c => bottomByCat[c].map(o => o.n)));
 
   const since = addDays(todayISO(),-13);
   const pat = {};
@@ -854,22 +851,38 @@ function viewInicio(){
     </div>
   </div>`;
 
-  const renderRowTop = (o) => `<div class="lrow clk" data-act="open-exercise" data-key="${esc(o.key)}">
-    <div class="nm">${esc(o.name)}<small>${esc(o.cat)} · último ${fmtDate(o.last)}${PROG[o.key]&&levelOf(o.key)>=0?' · nivel: '+esc(PROG[o.key].steps[levelOf(o.key)]):''}</small></div>
-    <div class="barwrap"><i style="width:${Math.max(6,Math.round(o.n/topMax*100))}%"></i></div>
-    <span class="ct">${o.n}</span></div>`;
-  const renderRowBottom = (o) => `<div class="lrow clk" data-act="open-exercise" data-key="${esc(o.key)}">
-    <div class="nm">${esc(o.name)}<small>${esc(o.cat)} · último ${fmtDate(o.last)}${PROG[o.key]&&levelOf(o.key)>=0?' · nivel: '+esc(PROG[o.key].steps[levelOf(o.key)]):''}</small></div>
-    <div class="barwrap green"><i style="width:${Math.max(6,Math.round(o.n/bottomMax*100))}%"></i></div>
-    <span class="ct">${o.n}</span></div>`;
+  const rowProg = (o, maxN, isBottom) => {
+    const p = PROG[o.key];
+    const lv = levelOf(o.key);
+    const lvl = lv>=0 ? ' · nivel: '+esc(p.steps[lv]) : '';
+    const lastTxt = o.last ? fmtDate(o.last) : '—';
+    return `<div class="lrow clk" data-act="open-exercise" data-key="${esc(o.key)}">
+      <div class="nm">${esc(o.name)}<small>${esc(p.metric)} · último ${lastTxt}${lvl}</small></div>
+      <div class="barwrap${isBottom?' green':''}"><i style="width:${Math.max(6,Math.round(o.n/maxN*100))}%"></i></div>
+      <span class="ct">${o.n}</span></div>`;
+  };
+  const renderRowTop = (o) => rowProg(o, topMax, false);
+  const renderRowBottom = (o) => rowProg(o, bottomMax, true);
+
+  const topBlock = progCats.map(cat => {
+    const items = topByCat[cat];
+    if (!items.length) return '';
+    return `<div class="catblock"><div class="catlabel">${progCatLabels[cat]}</div>${items.map(renderRowTop).join('')}</div>`;
+  }).join('');
+
+  const bottomBlock = progCats.map(cat => {
+    const items = bottomByCat[cat];
+    if (!items.length) return '';
+    return `<div class="catblock"><div class="catlabel">${progCatLabels[cat]}</div>${items.map(renderRowBottom).join('')}</div>`;
+  }).join('');
 
   h += `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
     <div class="card">
-      <h3>Top 3 más usados</h3>
-      ${top3.length? top3.map(renderRowTop).join('') : '<p class="muted">Sin datos todavía. Importa sesiones o crea una nueva.</p>'}
-      <h3 style="margin-top:14px">Top 3 menos usados</h3>
-      ${bottom3.length? bottom3.map(renderRowBottom).join('') : '<p class="muted">—</p>'}
-      <p class="small muted" style="margin:8px 0 0">Si los menos usados llevan tiempo sin aparecer, son candidatos para variar la rutina.</p>
+      <h3>Más usados · 2 por categoría</h3>
+      ${topBlock || '<p class="muted">Sin datos todavía. Importa sesiones o crea una nueva.</p>'}
+      <h3 style="margin-top:14px">Menos usados · 2 por categoría</h3>
+      ${bottomBlock || '<p class="muted">—</p>'}
+      <p class="small muted" style="margin:8px 0 0">Solo ejercicios de la tabla de progresiones (gimnásticos, levantamiento y resistencia). Si los menos usados llevan tiempo sin aparecer, son candidatos para variar la rutina.</p>
     </div>
     <div class="card"><h3>Balance de patrones (14 días)</h3>
       ${pats.map(p=>`<div class="lrow" style="grid-template-columns:1.2fr 1fr 34px">
