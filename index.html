@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Box Trainer · Entrenamientos</title>
-<meta name="description" content="Gestión, planificación y seguimiento de entrenamientos. Busca por ejercicio principal, consulta progresiones y evita la rutina.">
+<meta name="description" content="Gestión, planificación y seguimiento de entrenamientos. Almacén de ejercicios con frecuencia de uso y evita la rutina.">
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box}
@@ -104,6 +104,16 @@ td.n{text-align:right;white-space:nowrap;color:var(--mut)}
 .oitem{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}
 .oitem .on{font-weight:600}
 .oitem .om{font-size:12px;color:var(--mut)}
+.alrow{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}
+.alrow:first-child{border-top:0}
+.alrow .info{flex:1;min-width:0}
+.alrow .info b{display:block;overflow-wrap:anywhere}
+.alrow .info small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+.alrow .acts{flex:0 0 auto;display:flex;gap:4px}
+.atabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.atabs .tab{font-size:12px;padding:5px 10px}
+.atabs .tab .cnt{font-size:11px;color:var(--mut);margin-left:4px}
+.atabs .tab.on .cnt{color:rgba(255,255,255,.7)}
 @media(max-width:560px){.eitem{grid-template-columns:1fr 52px 88px 30px}.it .r{width:100px}}
 </style>
 </head>
@@ -125,7 +135,7 @@ const clone = o=>JSON.parse(JSON.stringify(o));
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad = n=>String(n).padStart(2,'0');
 const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-const LS = {sessions:'fct_sessions_v1', merge:'fct_merge_v1', levels:'fct_levels_v1', extlib:'fct_extlib_v1'};
+const LS = {sessions:'fct_sessions_v1', merge:'fct_merge_v1', levels:'fct_levels_v1', extlib:'fct_extlib_v1', lib:'fct_lib_v1', mkcache:'fct_mk_v1'};
 
 function isoOf(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
 function parseISO(s){ const p=String(s||'').split('-').map(Number); return new Date(p[0],(p[1]||1)-1,p[2]||1); }
@@ -332,26 +342,146 @@ const LIB = [
 {id:'front_rack_stretch',n:'Estiramiento front rack',c:'Estiramiento',p:'estiramiento',a:'estiramiento front rack con pvc|estiramiento front rack|front rack stretch|front rack strech|front rack strch'}
 ];
 
+/* =====================================================================
+   3. CLASIFICACIÓN DE TIPO DE USO
+   ===================================================================== */
+const MAIN_SET = new Set([
+  'back_squat','front_squat','overhead_squat','air_squat','goblet_squat','pistol',
+  'wall_ball','box_jump','box_squat','bulgarian','split_squat','lunge','reverse_lunge',
+  'step_up','jump_squat',
+  'deadlift','rdl','sldl','sumo_deadlift','kb_swing','kb_clean','kb_snatch','hip_thrust',
+  'clean','clean_jerk','snatch','thruster',
+  'press','push_press','push_jerk','bench_press',
+  'pull_up','c2b','muscle_up','rope_climb','ring_row','gorilla_row',
+  't2b','k2e','dip','ring_dip','push_up','hspu','handstand','wall_walk','dead_hang',
+  'sit_up','ghd_sit_up','v_up','l_sit','hollow','knee_raise','leg_raise',
+  'plank','side_plank','plank_shoulder_tap',
+  'run','row','bike','ski','single_under','double_under','burpee','shuttle_run','bound',
+  'farmer_carry','suitcase_carry','turkish'
+]);
+const SPECIFICA_SET = new Set(['snatch_balance','jump_land','false_grip','support_hold','kip_swing']);
+const ACTIVACION_PATTERNS = /(band|passthrough|pass_through|dislocate|glute_bridge|hip_abduction|calf_raise|soleus_raise|tibialis|inchworm|bear_crawl|crab_walk|glute_kick|leg_swing|skipping|pogo|jumping_jack|squat_jack|short_foot|leg_swing)/i;
+
+function tipoOf(e){
+  if(e.tipo) return e.tipo;
+  if(SPECIFICA_SET.has(e.id)) return 'especifica';
+  if(MAIN_SET.has(e.id)) return 'principal';
+  if(e.c==='Estiramiento') return 'estiramiento';
+  if(e.c==='Movilidad') return 'movilidad';
+  if(e.c==='Cardio') return 'activacion';
+  if(e.c==='Core') return 'fortalecimiento';
+  if(e.p==='movilidad') return 'movilidad';
+  if(e.p==='estiramiento') return 'estiramiento';
+  if(ACTIVACION_PATTERNS.test(e.id)) return 'activacion';
+  return 'fortalecimiento';
+}
+const TIPOS = [
+  ['activacion','Activación'],
+  ['movilidad','Movilidad'],
+  ['fortalecimiento','Fortalecimiento'],
+  ['principal','Principales'],
+  ['especifica','Específica'],
+  ['estiramiento','Estiramiento']
+];
+const TIPOL = Object.fromEntries(TIPOS);
+const PATL={sentadilla:'Sentadilla/piernas',bisagra:'Bisagra',empuje:'Empuje',traccion:'Tracción',core:'Core',mono:'Monoestructural',movilidad:'Movilidad',estiramiento:'Estiramiento',otro:'Otro'};
+
+/* =====================================================================
+   4. CARGA DE LA BIBLIOTECA Y PERSISTENCIA DE CAMBIOS
+   ===================================================================== */
 const LIB_MAP = {};
 const ALIASES = [];
+
 function rebuildIndex(){
   for(const k in LIB_MAP) delete LIB_MAP[k];
   ALIASES.length=0;
   LIB.forEach(e=>{
     LIB_MAP[e.id]=e;
-    e.al = (e.a||'').split('|').map(x=>singTokens(norm(x))).filter(Boolean);
+    const raw = [e.n, ...(e.a||'').split('|')].filter(Boolean);
+    e.al = [...new Set(raw.map(x=>singTokens(norm(x))).filter(Boolean))];
     e.al.forEach(a=>ALIASES.push({a,id:e.id}));
   });
   ALIASES.sort((x,y)=>y.a.length-x.a.length);
 }
-try{
-  const ext = JSON.parse(localStorage.getItem(LS.extlib)||'[]');
-  ext.forEach(e=>{ if(e && e.id && !LIB.some(x=>x.id===e.id)) LIB.push(e); });
-}catch(e){}
+
+function loadLibOverrides(){
+  // 1. Cargar extlib (ejercicios agregados desde búsqueda en línea en versiones anteriores)
+  try{
+    const ext = JSON.parse(localStorage.getItem(LS.extlib)||'[]');
+    ext.forEach(e=>{ if(e && e.id && !LIB.some(x=>x.id===e.id)) LIB.push(e); });
+  }catch(e){}
+  // 2. Aplicar diff: deleted, edited, added
+  try{
+    const d = JSON.parse(localStorage.getItem(LS.lib)||'{}') || {};
+    if(Array.isArray(d.deleted)){
+      for(let i=LIB.length-1; i>=0; i--) if(d.deleted.includes(LIB[i].id)) LIB.splice(i,1);
+    }
+    if(d.edited){
+      LIB.forEach(e=>{ if(d.edited[e.id]) Object.assign(e, d.edited[e.id]); });
+    }
+    if(Array.isArray(d.added)){
+      d.added.forEach(e=>{ if(e && e.id && !LIB.some(x=>x.id===e.id)) LIB.push(e); });
+    }
+  }catch(e){}
+}
+loadLibOverrides();
 rebuildIndex();
 
+function getLibDiff(){
+  try{ return JSON.parse(localStorage.getItem(LS.lib)||'{}') || {}; }
+  catch(e){ return {}; }
+}
+function saveLibDiff(d){ try{ localStorage.setItem(LS.lib, JSON.stringify(d)); }catch(e){} }
+
+function libAdd(fields){
+  const id = 'user_' + uid();
+  const entry = {id, n: fields.n, c: fields.c, p: fields.p, a: fields.a||'', tipo: fields.tipo};
+  const d = getLibDiff();
+  d.added = d.added || [];
+  d.added.push(entry);
+  saveLibDiff(d);
+  LIB.push(entry);
+  rebuildIndex();
+  invalidate();
+  return entry;
+}
+function libSave(entry, fields){
+  Object.assign(entry, fields);
+  const d = getLibDiff();
+  if(/^(user_|ext_)/.test(entry.id)){
+    d.added = d.added || [];
+    const i = d.added.findIndex(e=>e.id===entry.id);
+    if(i>=0) d.added[i] = {id:entry.id, n:entry.n, c:entry.c, p:entry.p, a:entry.a||'', tipo:entry.tipo};
+    else d.added.push({id:entry.id, n:entry.n, c:entry.c, p:entry.p, a:entry.a||'', tipo:entry.tipo});
+  } else {
+    d.edited = d.edited || {};
+    d.edited[entry.id] = {n:entry.n, c:entry.c, p:entry.p, a:entry.a||'', tipo:entry.tipo};
+  }
+  saveLibDiff(d);
+  rebuildIndex();
+  invalidate();
+}
+function libDelete(id){
+  const d = getLibDiff();
+  d.deleted = d.deleted || [];
+  if(!d.deleted.includes(id)) d.deleted.push(id);
+  if(Array.isArray(d.added)) d.added = d.added.filter(e=>e.id!==id);
+  if(d.edited) delete d.edited[id];
+  saveLibDiff(d);
+  const i = LIB.findIndex(e=>e.id===id);
+  if(i>=0) LIB.splice(i,1);
+  // también quitar de extlib si estaba ahí (compatibilidad)
+  try{
+    const ext = JSON.parse(localStorage.getItem(LS.extlib)||'[]');
+    const ext2 = ext.filter(e=>e.id!==id);
+    if(ext2.length !== ext.length) localStorage.setItem(LS.extlib, JSON.stringify(ext2));
+  }catch(e){}
+  rebuildIndex();
+  invalidate();
+}
+
 /* =====================================================================
-   3. ALIAS DE PROGRESIONES
+   5. ALIAS DE PROGRESIONES
    ===================================================================== */
 const PROG_ALIAS = {
 pull_up:['Pull-up con banda','Jumping pull-up','Pull-up estricto + lastre','Dominada con banda','Dominadas con banda'],
@@ -389,7 +519,7 @@ Object.entries(PROG_ALIAS).forEach(([id,list])=>{
 ALIASES.sort((x,y)=>y.a.length-x.a.length);
 
 /* =====================================================================
-   4. TABLA DE PROGRESIONES
+   6. TABLA DE PROGRESIONES
    ===================================================================== */
 const PROG = {
 pull_up:{cat:'gimnastic',steps:['Pull-up con banda','Jumping pull-up','Pull-up estricto','Pull-up estricto + lastre','Pull-up estricto +1 rep'],metric:'Reps',criterion:'Completar 5×5 estrictas con RPE ≤ 8',fallback:'Bajar a banda o jumping pull-up'},
@@ -458,10 +588,9 @@ function canonicalOf(desc){
   if(id){ const e=LIB_MAP[id]; return {key:id,name:e.n,cat:e.c,pat:e.p,known:true}; }
   return {key:k,name:titleCase(k),cat:'Otro',pat:'otro',known:false};
 }
-const PATL={sentadilla:'Sentadilla/piernas',bisagra:'Bisagra',empuje:'Empuje',traccion:'Tracción',core:'Core',mono:'Monoestructural',movilidad:'Movilidad',estiramiento:'Estiramiento',otro:'Otro'};
 
 /* =====================================================================
-   5. MODELO DE SESIONES
+   7. MODELO DE SESIONES
    ===================================================================== */
 let sessions = [];
 try{ sessions = JSON.parse(localStorage.getItem(LS.sessions)||'[]')||[]; }catch(e){ sessions=[]; }
@@ -547,10 +676,10 @@ function lastUsedInfo(desc){
 }
 
 /* =====================================================================
-   6. UI GENERAL
+   8. UI GENERAL
    ===================================================================== */
-const TABS = [['inicio','Inicio'],['sesiones','Sesiones'],['ejercicios','Ejercicios'],['progresiones','Progresiones'],['plan','Plan'],['generador','Generador'],['datos','Datos']];
-let ui = {tab:'inicio', qs:'', qe:'', fs:'all', esort:'freq'};
+const TABS = [['inicio','Inicio'],['sesiones','Sesiones'],['ejercicios','Ejercicios'],['almacen','Almacén'],['progresiones','Progresiones'],['plan','Plan'],['generador','Generador'],['datos','Datos']];
+let ui = {tab:'inicio', qs:'', qe:'', fs:'all', esort:'freq', atipo:'activacion', aq:''};
 
 function renderNav(){
   $('#nav').innerHTML = TABS.map(([k,l])=>`<button class="tab ${ui.tab===k?'on':''}" data-tab="${k}">${l}</button>`).join('');
@@ -568,6 +697,7 @@ function render(){
   if(ui.tab==='inicio') v.innerHTML = viewInicio();
   else if(ui.tab==='sesiones'){ v.innerHTML = viewSesiones(); renderSList(); }
   else if(ui.tab==='ejercicios'){ v.innerHTML = viewEjercicios(); renderExList(); }
+  else if(ui.tab==='almacen'){ v.innerHTML = viewAlmacen(); renderAlmacen(); }
   else if(ui.tab==='progresiones') v.innerHTML = viewProgresiones();
   else if(ui.tab==='plan') v.innerHTML = viewPlan();
   else if(ui.tab==='generador') v.innerHTML = viewGenerador();
@@ -581,7 +711,7 @@ function render(){
 }
 
 /* =====================================================================
-   7. VISTA INICIO
+   9. VISTA INICIO
    ===================================================================== */
 function viewInicio(){
   const done = sessions.filter(s=>s.status==='done');
@@ -614,7 +744,7 @@ function viewInicio(){
       <div class="row">
         <button class="btn primary" data-act="new-session">+ Nueva sesión</button>
         <button class="btn" data-tab="generador">Generar según WOD</button>
-        <button class="btn" data-tab="progresiones">Ver progresiones</button>
+        <button class="btn" data-tab="almacen">📦 Almacén</button>
         <button class="btn" data-tab="datos">Importar datos</button>
       </div>
     </div>
@@ -639,12 +769,11 @@ function viewInicio(){
   h += `<div class="card"><h3>Últimas sesiones</h3>
     ${recent.length? recent.map(sessCard).join('') : '<p class="muted">Aún no hay sesiones realizadas.</p>'}
   </div>`;
-
   return h;
 }
 
 /* =====================================================================
-   8. VISTA SESIONES
+   10. VISTA SESIONES
    ===================================================================== */
 function viewSesiones(){
   return `<div class="card">
@@ -688,7 +817,7 @@ function renderSList(){
 }
 
 /* =====================================================================
-   9. VISTA EJERCICIOS
+   11. VISTA EJERCICIOS
    ===================================================================== */
 function viewEjercicios(){
   return `<div class="card">
@@ -700,9 +829,10 @@ function viewEjercicios(){
         <option value="recent" ${ui.esort==='recent'?'selected':''}>Más recientes</option>
         <option value="az" ${ui.esort==='az'?'selected':''}>A-Z</option>
       </select>
+      <button class="btn" data-tab="almacen">📦 Almacén</button>
       <button class="btn" data-act="online-search">🔎 Buscar en línea</button>
     </div>
-    <p class="small muted">Cada ejercicio se cuenta por su <b>movimiento principal</b>: “9 box jumps”, “BOX JUMPS”, “box jump medio” son <b>Salto a cajón</b>; “Peso muerto solo repeticiones crecientes” y “Deadlift 80% PC” son <b>Peso muerto</b>; “21 hang power clean” es <b>Cargada</b>.</p>
+    <p class="small muted">Cada ejercicio se cuenta por su <b>movimiento principal</b>: “9 box jumps”, “BOX JUMPS”, “box jump medio” son <b>Salto a cajón</b>; “Peso muerto solo repeticiones crecientes” y “Deadlift 80% PC” son <b>Peso muerto</b>; “21 hang power clean” es <b>Cargada</b>. Para crear, editar o eliminar ejercicios del catálogo, ve a <b>Almacén</b>.</p>
     <div id="exlist"></div>
   </div>`;
 }
@@ -793,7 +923,127 @@ function openExercise(key){
 }
 
 /* =====================================================================
-   10. VISTA PROGRESIONES
+   12. VISTA ALMACÉN
+   ===================================================================== */
+function viewAlmacen(){
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">📦 Almacén de ejercicios</h2>
+      <button class="btn primary" data-act="ex-new">+ Nuevo ejercicio</button>
+    </div>
+    <p class="small muted">Catálogo completo dividido por <b>tipo de uso</b> dentro de la sesión. La frecuencia se calcula con las sesiones realizadas. Puedes crear nuevos ejercicios, editar los existentes o eliminarlos: los cambios se guardan en este navegador.</p>
+    <div class="atabs" id="atabs">
+      ${TIPOS.map(([k,l])=>`<button class="tab ${ui.atipo===k?'on':''}" data-atipo="${k}">${l} <span class="cnt" id="ac-${k}">0</span></button>`).join('')}
+    </div>
+    <div class="tools">
+      <input id="aq" type="search" placeholder="Buscar por nombre o alias…" value="${esc(ui.aq)}">
+    </div>
+    <div id="alist"></div>
+  </div>`;
+}
+function renderAlmacen(){
+  const el = $('#alist'); if(!el) return;
+  const counts = {};
+  LIB.forEach(e=>{ const t=tipoOf(e); counts[t]=(counts[t]||0)+1; });
+  TIPOS.forEach(([k])=>{ const c=document.getElementById('ac-'+k); if(c) c.textContent = counts[k]||0; });
+
+  const q = norm(ui.aq||'');
+  let list = LIB.filter(e=>{
+    if(tipoOf(e)!==ui.atipo) return false;
+    if(!q) return true;
+    if(norm(e.n).includes(q)) return true;
+    if(norm(e.a||'').includes(q)) return true;
+    return false;
+  });
+  const idx = getIndex();
+  list.sort((a,b)=>{
+    const oa=idx.get(a.id), ob=idx.get(b.id);
+    const na=oa?oa.n:0, nb=ob?ob.n:0;
+    if(nb!==na) return nb-na;
+    return a.n.localeCompare(b.n);
+  });
+  if(!list.length){
+    el.innerHTML = '<p class="muted">Sin ejercicios en esta categoría. Pulsa <b>+ Nuevo ejercicio</b> para crear uno.</p>';
+    return;
+  }
+  el.innerHTML = list.map(e=>{
+    const o = idx.get(e.id);
+    const n = o?o.n:0;
+    const last = o?o.last:'';
+    const days = last ? daysBetween(last, todayISO()) : null;
+    const freq = n ? `${n} usos` : 'sin uso';
+    const lastTxt = !last ? 'nunca' : days===0 ? 'hoy' : days===1 ? 'ayer' : (days<=30 ? days+'d' : fmtDate(last));
+    const isUser = /^(user_|ext_)/.test(e.id);
+    return `<div class="alrow">
+      <div class="info">
+        <b>${esc(e.n)}</b>
+        <small>${esc(PATL[e.p]||e.p)} · ${esc(e.c)} · ${freq} · ${lastTxt}${isUser?' · personalizado':''}</small>
+      </div>
+      <div class="acts">
+        <button class="mini" data-act="ex-edit" data-id="${esc(e.id)}" title="Editar">✏️</button>
+        <button class="mini" data-act="ex-del" data-id="${esc(e.id)}" title="Eliminar">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openExerciseEditor(entry){
+  const isNew = !entry;
+  const e = entry || {id:'', n:'', c:'Fuerza', p:'bisagra', a:'', tipo: ui.atipo};
+  const cats = ['Fuerza','Gimnasia','Cardio','Core','Movilidad','Estiramiento'];
+  const pats = [
+    ['sentadilla','Sentadilla/piernas'],
+    ['bisagra','Bisagra'],
+    ['empuje','Empuje'],
+    ['traccion','Tracción'],
+    ['core','Core'],
+    ['mono','Monoestructural'],
+    ['movilidad','Movilidad'],
+    ['estiramiento','Estiramiento'],
+    ['otro','Otro']
+  ];
+  const tipoActual = tipoOf(e);
+  const aliasText = (e.a||'').split('|').filter(Boolean).join(', ');
+  openModal(`
+    <div class="mhead"><b>${isNew?'Nuevo ejercicio':'Editar ejercicio'}</b><button class="x" data-act="close">✕</button></div>
+    <div class="mbody">
+      <div class="row">
+        <label style="flex:1 1 100%">Nombre
+          <input id="exN" value="${esc(e.n)}" placeholder="Ej: Sandbag clean">
+        </label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label style="flex:1 1 200px">Tipo de uso
+          <select id="exT">
+            ${TIPOS.map(([k,l])=>`<option value="${k}" ${tipoActual===k?'selected':''}>${l}</option>`).join('')}
+          </select>
+        </label>
+        <label style="flex:1 1 200px">Patrón
+          <select id="exP">
+            ${pats.map(([k,l])=>`<option value="${k}" ${e.p===k?'selected':''}>${l}</option>`).join('')}
+          </select>
+        </label>
+        <label style="flex:1 1 200px">Categoría
+          <select id="exC">
+            ${cats.map(c=>`<option value="${c}" ${e.c===c?'selected':''}>${c}</option>`).join('')}
+          </select>
+        </label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label style="flex:1 1 100%">Alias (separados por coma)
+          <input id="exA" value="${esc(aliasText)}" placeholder="sandbag clean, bolsa clean, sandbag power clean">
+        </label>
+      </div>
+      <p class="small muted" style="margin-top:10px">Los alias permiten que variantes como “Hang Power Clean” o “Clean 70% PC” se reconozcan como el mismo ejercicio principal. El nombre también se reconoce automáticamente.</p>
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" data-act="close">Cancelar</button>
+      <button class="btn primary" data-act="ex-save" data-id="${esc(e.id||'')}" data-isnew="${isNew?1:0}">Guardar</button>
+    </div>`);
+}
+
+/* =====================================================================
+   13. VISTA PROGRESIONES
    ===================================================================== */
 function viewProgresiones(){
   let h = `<div class="card">
@@ -823,7 +1073,7 @@ function viewProgresiones(){
 }
 
 /* =====================================================================
-   11. VISTA PLAN
+   14. VISTA PLAN
    ===================================================================== */
 function viewPlan(){
   const planned = sessions.filter(s=>s.status==='planned').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
@@ -879,7 +1129,7 @@ function viewPlan(){
 }
 
 /* =====================================================================
-   12. GENERADOR DE SESIÓN SEGÚN WOD
+   15. GENERADOR DE SESIÓN SEGÚN WOD
    ===================================================================== */
 const R='por lado';
 const GEN={
@@ -949,7 +1199,7 @@ let gPlan=null, gMatched=[], gWodLines=[], gCounts={};
 function viewGenerador(){
   return `<div class="card">
     <h2>Generador de sesión según el WOD</h2>
-    <p class="small muted">Un movimiento del WOD por línea. Calcula la clase completa (60 min), omite la activación específica si el WOD no es técnico y te deja cambiar, agregar o quitar ejercicios. Prioriza los ejercicios que llevan más tiempo sin usarse (chip a la derecha de cada uno).</p>
+    <p class="small muted">Un movimiento del WOD por línea. Calcula la clase completa (60 min), omite la activación específica si el WOD no es técnico y te deja cambiar, agregar o quitar ejercicios. Prioriza los ejercicios que llevan más tiempo sin usarse (chip al lado de cada uno).</p>
     <label>Movimientos del WOD
       <textarea id="gWod" placeholder="Ej:&#10;WOD for time&#10;1600 m Run&#10;10 Rope climbs"></textarea>
     </label>
@@ -1143,7 +1393,7 @@ function gDownload(){
 }
 
 /* =====================================================================
-   13. BÚSQUEDA EN LÍNEA (free-exercise-db, CC0)
+   16. BÚSQUEDA EN LÍNEA (free-exercise-db, CC0)
    ===================================================================== */
 let MK_DATA=null;
 
@@ -1175,10 +1425,10 @@ function mapOnlineSection(it){
 function registerExternal(item){
   const id='ext_'+item.id;
   if(LIB_MAP[id]) return;
-  const entry={id, n:item.name, c:mapOnlineCat(item), p:mapOnlinePat(item), a:item.name};
+  const entry={id, n:item.name, c:mapOnlineCat(item), p:mapOnlinePat(item), a:item.name, tipo:'fortalecimiento'};
   LIB.push(entry);
   LIB_MAP[id]=entry;
-  entry.al=(entry.a||'').split('|').map(x=>singTokens(norm(x))).filter(Boolean);
+  entry.al=[singTokens(norm(item.name))].filter(Boolean);
   entry.al.forEach(a=>ALIASES.push({a,id}));
   ALIASES.sort((x,y)=>y.a.length-x.a.length);
   try{
@@ -1194,7 +1444,7 @@ function registerExternal(item){
 async function fetchExercises(){
   if(MK_DATA) return MK_DATA;
   try{
-    const cached=JSON.parse(localStorage.getItem('fct_mk_v1')||'null');
+    const cached=JSON.parse(localStorage.getItem(LS.mkcache)||'null');
     if(cached && cached.length){ MK_DATA=cached; return MK_DATA; }
   }catch(e){}
   const urls=[
@@ -1208,7 +1458,7 @@ async function fetchExercises(){
         const j=await r.json();
         if(Array.isArray(j) && j.length){
           MK_DATA=j;
-          try{ localStorage.setItem('fct_mk_v1', JSON.stringify(j)); }catch(e){}
+          try{ localStorage.setItem(LS.mkcache, JSON.stringify(j)); }catch(e){}
           return j;
         }
       }
@@ -1220,7 +1470,7 @@ async function fetchExercises(){
 async function openOnlineSearch(sectionKey, mode){
   openModal(`<div class="mhead"><b>Buscar ejercicios en línea</b><button class="x" data-act="close">✕</button></div>
   <div class="mbody">
-    <p class="small muted">Datos de <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (CC0). Los ejercicios que agregues se registran en tu biblioteca local.</p>
+    <p class="small muted">Datos de <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (CC0). Los ejercicios que agregues se registran en tu biblioteca local y aparecerán en el <b>Almacén</b>.</p>
     <div class="tools">
       <input id="oq" type="search" placeholder="Buscar: hip, shoulder, deadlift, mobility…">
       <select id="op">
@@ -1287,7 +1537,7 @@ function addOnlineExercise(item, ctx){
 }
 
 /* =====================================================================
-   14. DATOS
+   17. DATOS
    ===================================================================== */
 function viewDatos(){
   const unknown = [...getIndex().values()].filter(o=>!o.known).sort((a,b)=>b.n-a.n).slice(0,40);
@@ -1375,7 +1625,8 @@ function bindDatos(){
   };
   const e=$('#exp');
   if(e) e.onclick=()=>{
-    const payload={app:'fctrainer',version:1,exportedAt:new Date().toISOString(),sessions,levels:LEVELS};
+    const payload={app:'fctrainer',version:1,exportedAt:new Date().toISOString(),sessions,levels:LEVELS,
+      libDiff:getLibDiff()};
     const bl=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='box-trainer-respaldo-'+todayISO()+'.json'; a.click();
     URL.revokeObjectURL(a.href);
@@ -1398,12 +1649,16 @@ function bindDatos(){
   if(s) s.onclick=()=>{ const r=importObjects(SAMPLE); invalidate(); render(); toast('Ejemplo cargado ('+r.add+')'); };
   const cm=$('#clearmk');
   if(cm) cm.onclick=()=>{
-    try{ localStorage.removeItem('fct_mk_v1'); }catch(e){}
+    try{ localStorage.removeItem(LS.mkcache); }catch(e){}
     MK_DATA=null;
     toast('Caché de búsqueda en línea borrada');
   };
   const rs=$('#reset');
-  if(rs) rs.onclick=()=>{ if(confirm('¿Borrar todas las sesiones, fusiones y niveles de este navegador?')){ sessions=[]; MERGE={}; LEVELS={}; saveMerge(); saveLevels(); saveSessions(); render(); } };
+  if(rs) rs.onclick=()=>{ if(confirm('¿Borrar todas las sesiones, fusiones, niveles y modificaciones del almacén de este navegador?')){
+    sessions=[]; MERGE={}; LEVELS={}; saveMerge(); saveLevels(); saveSessions();
+    try{ localStorage.removeItem(LS.lib); localStorage.removeItem(LS.extlib); }catch(e){}
+    location.reload();
+  }};
 }
 const SAMPLE = [
   {date:'2026-11-12', title:'Entrenamiento 12/11/2026', place:'Afri', status:'done', duration:'60',
@@ -1471,7 +1726,7 @@ const SAMPLE = [
 ];
 
 /* =====================================================================
-   15. EDITOR / MODALES DE SESIÓN
+   18. EDITOR / MODALES DE SESIÓN
    ===================================================================== */
 function editorHTML(d, isNew){
   const secs = (d.sections||[]).map((s,si)=>`
@@ -1588,9 +1843,10 @@ function openSession(id){
 }
 
 /* =====================================================================
-   16. EVENTOS GLOBALES
+   19. EVENTOS GLOBALES
    ===================================================================== */
 document.addEventListener('click', e=>{
+  // Nivel de progresión
   const lvBtn = e.target.closest('[data-level]');
   if(lvBtn){
     const id=lvBtn.dataset.level, idx=+lvBtn.dataset.idx;
@@ -1599,6 +1855,7 @@ document.addEventListener('click', e=>{
     if(!$('#modal').hidden){ openExercise(id); } else { render(); }
     return;
   }
+  // Añadir ejercicio de búsqueda en línea
   const oact = e.target.closest('[data-oact]');
   if(oact){
     if(oact.dataset.oact==='add'){
@@ -1609,8 +1866,13 @@ document.addEventListener('click', e=>{
     }
     return;
   }
+  // Pestañas del almacén
+  const atipoBtn = e.target.closest('[data-atipo]');
+  if(atipoBtn){ ui.atipo = atipoBtn.dataset.atipo; ui.aq=''; const q=$('#aq'); if(q) q.value=''; render(); return; }
+  // Pestañas principales
   const tabBtn = e.target.closest('[data-tab]');
   if(tabBtn){ ui.tab = tabBtn.dataset.tab; render(); return; }
+  // Acciones
   const el = e.target.closest('[data-act]');
   if(!el) return;
   const a = el.dataset.act;
@@ -1655,12 +1917,46 @@ document.addEventListener('click', e=>{
     case 'g-man': gMan(el.dataset.k); break;
     case 'g-online': openOnlineSearch(el.dataset.k, 'generator'); break;
     case 'online-search': openOnlineSearch(null, 'session'); break;
+    /* Almacén */
+    case 'ex-new': openExerciseEditor(null); break;
+    case 'ex-edit': { const entry = LIB.find(x=>x.id===el.dataset.id); if(entry) openExerciseEditor(entry); break; }
+    case 'ex-del': {
+      const entry = LIB.find(x=>x.id===el.dataset.id);
+      if(!entry) break;
+      if(!confirm(`¿Eliminar "${entry.n}" del almacén? Las sesiones existentes conservarán el texto original como ejercicio no reconocido.`)) break;
+      libDelete(entry.id);
+      toast('Ejercicio eliminado del almacén');
+      render();
+      break;
+    }
+    case 'ex-save': {
+      const isNew = el.dataset.isnew === '1';
+      const n = ($('#exN').value||'').trim();
+      if(!n){ toast('El nombre es obligatorio'); break; }
+      const c = $('#exC').value;
+      const p = $('#exP').value;
+      const tipo = $('#exT').value;
+      const a = $('#exA').value.split(/[,|]/).map(s=>s.trim()).filter(Boolean).join('|');
+      if(isNew){
+        libAdd({n, c, p, a, tipo});
+        toast('Ejercicio creado');
+      } else {
+        const entry = LIB.find(x=>x.id===id);
+        if(!entry){ toast('Ejercicio no encontrado'); break; }
+        libSave(entry, {n, c, p, a, tipo});
+        toast('Ejercicio actualizado');
+      }
+      closeModal();
+      render();
+      break;
+    }
   }
 });
 document.addEventListener('input', e=>{
   const t=e.target;
   if(t.id==='sq'){ ui.qs=t.value; renderSList(); }
   else if(t.id==='eq'){ ui.qe=t.value; renderExList(); }
+  else if(t.id==='aq'){ ui.aq=t.value; renderAlmacen(); }
   else if(t.dataset.gk && gPlan){
     gPlan[t.dataset.gk][+t.dataset.gi][t.dataset.gf]=t.value;
     if(t.dataset.gf==='desc'){
@@ -1685,7 +1981,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
 $('#modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
 
 /* =====================================================================
-   17. ARRANQUE
+   20. ARRANQUE
    ===================================================================== */
 render();
 </script>
