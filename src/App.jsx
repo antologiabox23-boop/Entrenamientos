@@ -2,10 +2,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity, BarChart3, CalendarDays, Dumbbell, LayoutDashboard, Plus,
   Search, Download, Upload, X, ChevronRight, Clock3, TrendingUp,
-  Library, Trash2, Save, Filter, LogOut, Cloud, Mail, Lock
+  Library, Trash2, Save, LogOut, Mail, Lock, Wand2, CheckCircle2, FileDown
 } from 'lucide-react';
 import { supabase } from './lib/supabase.js';
 import './auth.css';
+import './training.css';
+import Generator from './Generator.jsx';
+import Tracking from './Tracking.jsx';
+import { buildIndex, doneWorkouts, isPlanned } from './lib/training/tracking.js';
+import { canonicalOf } from './lib/training/match.js';
+import { legacyWorkouts, workoutKey } from './lib/training/importLegacy.js';
+import { downloadWorkoutPDF } from './lib/training/pdf.js';
+import { todayISO } from './lib/training/dates.js';
 
 const CATS = ['Activación general','Movilidad','Fortalecimiento','Activación específica','Técnica','WOD','Estiramiento'];
 const seed = [
@@ -46,7 +54,7 @@ function App() {
  const [authMessage,setAuthMessage]=useState('');
  const [query,setQuery]=useState(''),[cat,setCat]=useState('Todas'),[showForm,setShowForm]=useState(false),[toast,setToast]=useState('');
  const [newEx,setNewEx]=useState({name:'',category:CATS[0],pattern:'',muscles:'',equipment:'',level:'Todos'});
- const [newW,setNewW]=useState({title:'',date:new Date().toISOString().slice(0,10),duration:60,notes:'',wod:'',wodReps:'',wodSets:'1'});
+ const [newW,setNewW]=useState({title:'',date:todayISO(),duration:60,notes:'',wod:'',wodReps:'',wodSets:'1'});
  const [selected,setSelected]=useState([]);
 
  const notify=(s)=>{setToast(s);setTimeout(()=>setToast(''),2800)};
@@ -130,10 +138,42 @@ function App() {
    return () => { cancelled=true; };
  },[session?.user?.id]);
 
- const totalUses = useMemo(()=>{const m={};workouts.forEach(w=>(w.items||[]).forEach(i=>m[i.exerciseId]=(m[i.exerciseId]||0)+1));return Object.values(m).reduce((a,b)=>a+b,0)},[workouts]);
- const usage = useMemo(()=>{const m={};workouts.forEach(w=>(w.items||[]).forEach(i=>m[i.exerciseId]=(m[i.exerciseId]||0)+1));return m},[workouts]);
+ const index = useMemo(()=>buildIndex(workouts),[workouts]);
+ const done = useMemo(()=>doneWorkouts(workouts),[workouts]);
+ const totalUses = useMemo(()=>[...index.values()].reduce((a,o)=>a+o.sessions,0),[index]);
+ const usesOf = (name) => index.get(canonicalOf(name)?.key)?.sessions || 0;
+ const levels = session?.user?.user_metadata?.training_levels || {};
  const filtered=exercises.filter(e=>(cat==='Todas'||e.category===cat)&&e.name.toLowerCase().includes(query.toLowerCase()));
- const stats=CATS.map(c=>({name:c,count:workouts.reduce((n,w)=>n+(w.items||[]).filter(i=>i.category===c).length,0)}));
+ const stats=CATS.map(c=>({name:c,count:done.reduce((n,w)=>n+(w.items||[]).filter(i=>i.category===c).length,0)}));
+
+ const saveWorkout = async (w) => {
+   const {error}=await supabase.from('workouts').insert(mapWorkoutToDb(w,session.user.id));
+   if(error) { notify('No se pudo guardar: '+error.message); return false; }
+   const next=[...workouts,w]; setWorkouts(next); backupLocal(exercises,next);
+   notify('Entrenamiento guardado en la nube'); return true;
+ };
+ const markDone = async (w) => {
+   const items=w.items.map(({planned,...i})=>i);
+   const date=w.date>todayISO()?todayISO():w.date;
+   const {data,error}=await supabase.from('workouts').update({items,workout_date:date}).eq('id',w.id).select();
+   if(error||!data?.length) return notify('No se pudo actualizar: '+(error?.message||'sin permiso de edición'));
+   const next=workouts.map(x=>x.id===w.id?{...x,items,date}:x); setWorkouts(next); backupLocal(exercises,next);
+   notify('Marcado como realizado');
+ };
+ const removeWorkout = async (w) => {
+   if(!confirm(`¿Eliminar "${w.title}" (${w.date})?`)) return;
+   const {data,error}=await supabase.from('workouts').delete().eq('id',w.id).select();
+   if(error||!data?.length) return notify('No se pudo eliminar: '+(error?.message||'sin permiso de borrado'));
+   const next=workouts.filter(x=>x.id!==w.id); setWorkouts(next); backupLocal(exercises,next);
+   notify('Entrenamiento eliminado');
+ };
+ // Niveles de progresión: se guardan en los metadatos del usuario de Supabase.
+ const setLevel = async (id,value) => {
+   const next={...levels}; if(value===null) delete next[id]; else next[id]=value;
+   const {data,error}=await supabase.auth.updateUser({data:{training_levels:next}});
+   if(error) return notify('No se pudo guardar el nivel: '+error.message);
+   setSession(s=>({...s,user:data.user}));
+ };
 
  const signIn = async (ev) => {
    ev.preventDefault(); setAuthMessage(''); setAuthLoading(true);
@@ -170,7 +210,7 @@ function App() {
    const {error}=await supabase.from('workouts').insert(mapWorkoutToDb(w,session.user.id));
    if(error) return notify('No se pudo guardar: '+error.message);
    const next=[...workouts,w]; setWorkouts(next); backupLocal(exercises,next);
-   setNewW({title:'',date:new Date().toISOString().slice(0,10),duration:60,notes:'',wod:'',wodReps:'',wodSets:'1'});
+   setNewW({title:'',date:todayISO(),duration:60,notes:'',wod:'',wodReps:'',wodSets:'1'});
    setSelected([]);setShowForm(false);notify('Entrenamiento guardado en la nube');
  };
  const exportJSON=()=>{
@@ -183,7 +223,24 @@ function App() {
    r.onload=async()=>{
      try {
        const d=JSON.parse(r.result);
-       if(!Array.isArray(d.exercises)||!Array.isArray(d.workouts))throw Error();
+       if(!Array.isArray(d.exercises)||!Array.isArray(d.workouts)){
+         // Respaldo del Box Trainer anterior (index.html)
+         const keys=new Set(workouts.map(workoutKey));
+         const found=legacyWorkouts(d);
+         if(!found.length)throw Error('formato no reconocido');
+         const fresh=found.filter(w=>{const k=workoutKey(w);if(keys.has(k))return false;keys.add(k);return true;});
+         if(fresh.length){
+           const {error}=await supabase.from('workouts').insert(fresh.map(w=>mapWorkoutToDb(w,session.user.id)));
+           if(error)throw error;
+           const next=[...workouts,...fresh];setWorkouts(next);backupLocal(exercises,next);
+         }
+         if(d.levels){
+           const {data,error}=await supabase.auth.updateUser({data:{training_levels:{...d.levels,...levels}}});
+           if(error)throw error;
+           setSession(s=>({...s,user:data.user}));
+         }
+         return notify(`Importadas ${fresh.length} · duplicadas ${found.length-fresh.length}`);
+       }
        const {error:ee}=await supabase.from('exercises').upsert(d.exercises.map(e=>({...e,user_id:session.user.id})),{onConflict:'id'});
        if(ee)throw ee;
        const {error:we}=await supabase.from('workouts').upsert(d.workouts.map(w=>mapWorkoutToDb(w,session.user.id)),{onConflict:'id'});
@@ -207,7 +264,7 @@ function App() {
    const next=exercises.filter(x=>x.id!==id);setExercises(next);backupLocal(next,workouts);
    notify('Ejercicio eliminado');
  };
- const nav=[['Inicio',LayoutDashboard],['Biblioteca',Library],['Entrenamientos',CalendarDays],['Seguimiento',BarChart3]];
+ const nav=[['Inicio',LayoutDashboard],['Biblioteca',Library],['Generador',Wand2],['Entrenamientos',CalendarDays],['Seguimiento',BarChart3]];
 
  if(authLoading && !session) return <div className="app-shell"><div className="auth-screen"><div className="auth-card"><div className="brand-mark">AB</div><h2>Conectando con Supabase</h2><p>Verificando sesión...</p></div></div></div>;
  if(!session) return <div className="app-shell"><div className="auth-screen"><form className="auth-card" onSubmit={signIn}><div className="brand-mark">AB</div><span className="eyebrow">ANTOLOGIA BOX23 / TRAINING</span><h1>{authMode==='login'?'Iniciar sesión':'Crear cuenta'}</h1><p>Accede a tu biblioteca y a tus entrenamientos desde cualquier dispositivo.</p><label className="field"><span>Correo electrónico</span><div className="auth-input"><Mail size={17}/><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="correo@ejemplo.com"/></div></label><label className="field"><span>Contraseña</span><div className="auth-input"><Lock size={17}/><input type="password" required minLength={6} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo 6 caracteres"/></div></label>{authMessage&&<p className="auth-message">{authMessage}</p>}<button className="primary-btn auth-submit" disabled={authLoading}>{authLoading?'Procesando...':authMode==='login'?'Entrar':'Crear cuenta'}</button><button type="button" className="text-btn auth-toggle" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setAuthMessage('')}}>{authMode==='login'?'¿Primera vez? Crear cuenta':'Ya tengo cuenta. Iniciar sesión'}</button></form></div></div>;
@@ -215,15 +272,15 @@ function App() {
  return <div className="app-shell">
   <aside className="sidebar"><div className="brand"><div className="brand-mark">AB</div><div><b>ANTOLOGIA BOX</b><small>TRAINING MANAGER</small></div></div><div className="side-label">GESTIÓN</div>{nav.map(([n,I])=><button key={n} className={'nav-item '+(tab===n?'active':'')} onClick={()=>setTab(n)}><I size={18}/>{n}<ChevronRight size={15} className="nav-arrow"/></button>)}<div className="side-bottom"><div className="status-dot"/> <span>{syncing?'Sincronizando...':'Conectado a Supabase'}</span></div></aside>
   <main className="main"><header className="topbar"><div><span className="eyebrow">ANTOLOGIA BOX23 / TRAINING</span><h1>{tab}</h1></div><div className="top-actions"><button className="icon-btn" title="Exportar respaldo" onClick={exportJSON}><Download size={17}/></button><label className="icon-btn" title="Importar respaldo"><Upload size={17}/><input hidden type="file" accept=".json,application/json" onChange={e=>{importJSON(e.target.files[0]);e.target.value=''}}/></label><button className="icon-btn" title="Cerrar sesión" onClick={signOut}><LogOut size={17}/></button><div className="avatar">AB</div></div></header>
-  {tab==='Inicio'&&<><section className="welcome"><div><span className="eyebrow mint">PANEL DE CONTROL</span><h2>Entrena con intención.<br/><em>Programa con datos.</em></h2><p>Tu centro de programación, biblioteca y análisis de entrenamientos.</p></div><Activity size={84} strokeWidth={1.1}/></section><section className="stat-grid"><Stat icon={CalendarDays} label="Entrenamientos" value={workouts.length}/><Stat icon={Dumbbell} label="Ejercicios en biblioteca" value={exercises.length}/><Stat icon={TrendingUp} label="Usos registrados" value={totalUses}/><Stat icon={Clock3} label="Duración promedio" value={workouts.length?Math.round(workouts.reduce((a,w)=>a+Number(w.duration||0),0)/workouts.length)+' min':'—'}/></section><div className="content-grid"><section className="panel"><div className="panel-head"><div><span className="eyebrow">HISTORIAL</span><h3>Entrenamientos recientes</h3></div><button className="text-btn" onClick={()=>setTab('Entrenamientos')}>Ver todos <ChevronRight size={15}/></button></div>{workouts.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(w=><div className="workout-row" key={w.id}><div className="date-chip"><b>{new Date(w.date+'T12:00:00').getDate()}</b><small>{new Date(w.date+'T12:00:00').toLocaleDateString('es-CO',{month:'short'})}</small></div><div className="grow"><b>{w.title}</b><small>{w.items.length} ejercicios · {w.duration} min</small></div><ChevronRight size={17}/></div>)}{!workouts.length&&<Empty text="Aún no hay entrenamientos registrados."/>}</section><section className="panel"><div className="panel-head"><div><span className="eyebrow">DISTRIBUCIÓN</span><h3>Uso por categoría</h3></div></div>{stats.map(s=><div className="bar-row" key={s.name}><div><span>{s.name}</span><b>{s.count}</b></div><div className="bar"><i style={{width:(s.count/Math.max(...stats.map(x=>x.count),1)*100)+'%'}}/></div></div>)}</section></div></>}
-  {tab==='Biblioteca'&&<><div className="toolbar"><div className="search"><Search size={17}/><input placeholder="Buscar ejercicio..." value={query} onChange={e=>setQuery(e.target.value)}/></div><select value={cat} onChange={e=>setCat(e.target.value)}><option>Todas</option>{CATS.map(c=><option key={c}>{c}</option>)}</select></div><div className="panel"><div className="panel-head"><div><span className="eyebrow">ALMACÉN DE MOVIMIENTOS</span><h3>Biblioteca de ejercicios <small className="count">{filtered.length}</small></h3></div></div><div className="exercise-grid">{filtered.map(e=><article className="exercise-card" key={e.id}><div className="exercise-top"><span className="tag">{e.category}</span><button className="mini-icon" onClick={()=>removeExercise(e.id)}><Trash2 size={15}/></button></div><h4>{e.name}</h4><p>{e.pattern||'Patrón no definido'}</p><div className="exercise-meta"><span>{e.muscles||'—'}</span><span>{usage[e.id]||0} usos</span></div></article>)}</div>{!filtered.length&&<Empty text="No hay ejercicios con esos filtros."/>}</div><section className="panel add-panel"><div className="panel-head"><div><span className="eyebrow">AMPLIAR BIBLIOTECA</span><h3>Agregar ejercicio</h3></div></div><div className="form-grid"><Field label="Nombre"><input value={newEx.name} onChange={e=>setNewEx({...newEx,name:e.target.value})} placeholder="Ej. Hip Airplane"/></Field><Field label="Categoría"><select value={newEx.category} onChange={e=>setNewEx({...newEx,category:e.target.value})}>{CATS.map(c=><option key={c}>{c}</option>)}</select></Field><Field label="Patrón de movimiento"><input value={newEx.pattern} onChange={e=>setNewEx({...newEx,pattern:e.target.value})} placeholder="Ej. estabilidad de cadera"/></Field><Field label="Grupo muscular"><input value={newEx.muscles} onChange={e=>setNewEx({...newEx,muscles:e.target.value})} placeholder="Ej. glúteos"/></Field><Field label="Material"><input value={newEx.equipment} onChange={e=>setNewEx({...newEx,equipment:e.target.value})} placeholder="Ej. banda"/></Field><Field label="Nivel"><select value={newEx.level} onChange={e=>setNewEx({...newEx,level:e.target.value})}><option>Todos</option><option>Inicial</option><option>Mixto</option><option>Avanzado</option></select></Field></div><button className="primary-btn" onClick={addExercise}><Plus size={17}/> Agregar a biblioteca</button></section></>}
-  {tab==='Entrenamientos'&&<><div className="page-actions"><div><span className="eyebrow">REGISTRO HISTÓRICO</span><h2>Clases y WODs</h2></div><button className="primary-btn" onClick={()=>setShowForm(!showForm)}><Plus size={17}/> Nuevo entrenamiento</button></div>{showForm&&<section className="panel form-panel"><div className="panel-head"><h3>Nuevo entrenamiento</h3><button className="mini-icon" onClick={()=>setShowForm(false)}><X size={17}/></button></div><div className="form-grid"><Field label="Nombre de la clase"><input value={newW.title} onChange={e=>setNewW({...newW,title:e.target.value})} placeholder="Ej. Clean and Jerk"/></Field><Field label="Fecha"><input type="date" value={newW.date} onChange={e=>setNewW({...newW,date:e.target.value})}/></Field><Field label="Duración (min)"><input type="number" value={newW.duration} onChange={e=>setNewW({...newW,duration:e.target.value})}/></Field><Field label="Notas"><input value={newW.notes} onChange={e=>setNewW({...newW,notes:e.target.value})} placeholder="Objetivo o indicaciones"/></Field></div><div className="select-exercises"><b>Agregar ejercicios de biblioteca</b><div className="pick-list">{exercises.map(e=><label key={e.id}><input type="checkbox" checked={selected.some(s=>s.exerciseId===e.id)} onChange={ev=>setSelected(ev.target.checked?[...selected,{exerciseId:e.id,name:e.name,category:e.category,sets:'1',reps:'Según programación'}]:selected.filter(s=>s.exerciseId!==e.id))}/><span>{e.name}</span><small>{e.category}</small></label>)}</div></div><div className="form-grid"><Field label="Movimiento WOD libre"><input value={newW.wod} onChange={e=>setNewW({...newW,wod:e.target.value})} placeholder="Ej. 15 Clean and Jerks unbroken"/></Field><Field label="Series / rondas"><input value={newW.wodSets} onChange={e=>setNewW({...newW,wodSets:e.target.value})}/></Field><Field label="Repeticiones / tiempo"><input value={newW.wodReps} onChange={e=>setNewW({...newW,wodReps:e.target.value})}/></Field></div><button className="primary-btn" onClick={addWorkout}><Save size={17}/> Guardar entrenamiento</button></section>}<div className="panel">{workouts.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(w=><div className="history-item" key={w.id}><div className="history-date">{w.date}</div><div className="grow"><b>{w.title}</b><p>{w.items.map(i=>i.name).join(' · ')}</p></div><span className="duration">{w.duration} min</span></div>)}{!workouts.length&&<Empty text="Registra tu primera clase para comenzar el historial."/>}</div></>}
-  {tab==='Seguimiento'&&<><div className="page-actions"><div><span className="eyebrow">ANÁLISIS DE FRECUENCIA</span><h2>Seguimiento de ejercicios</h2></div><span className="subtle">Basado en {workouts.length} entrenamientos</span></div><div className="content-grid"><section className="panel"><div className="panel-head"><h3>Más utilizados</h3><TrendingUp size={18}/></div>{exercises.map(e=>({...e,count:usage[e.id]||0})).sort((a,b)=>b.count-a.count).slice(0,8).map(e=><Rank key={e.id} name={e.name} count={e.count} max={Math.max(...exercises.map(x=>usage[x.id]||0),1)}/> )}</section><section className="panel"><div className="panel-head"><h3>Menos utilizados</h3><Filter size={18}/></div>{exercises.map(e=>({...e,count:usage[e.id]||0})).sort((a,b)=>a.count-b.count).slice(0,8).map(e=><Rank key={e.id} name={e.name} count={e.count} max={Math.max(...exercises.map(x=>usage[x.id]||0),1)}/> )}</section></div><section className="panel"><div className="panel-head"><h3>Frecuencia por categoría</h3></div>{stats.map(s=><div className="bar-row" key={s.name}><div><span>{s.name}</span><b>{s.count}</b></div><div className="bar"><i style={{width:(s.count/Math.max(...stats.map(x=>x.count),1)*100)+'%'}}/></div></div>)}</section><div className="notice"><Activity size={18}/><span>Las métricas se calculan por aparición de cada ejercicio en los entrenamientos registrados. Los WODs libres se guardan en el historial; para contabilizarlos en estadísticas, agrégalos también a la biblioteca.</span></div></>}
+  {tab==='Inicio'&&<><section className="welcome"><div><span className="eyebrow mint">PANEL DE CONTROL</span><h2>Entrena con intención.<br/><em>Programa con datos.</em></h2><p>Tu centro de programación, biblioteca y análisis de entrenamientos.</p></div><Activity size={84} strokeWidth={1.1}/></section><section className="stat-grid"><Stat icon={CalendarDays} label="Clases realizadas" value={done.length}/><Stat icon={Dumbbell} label="Ejercicios en biblioteca" value={exercises.length}/><Stat icon={TrendingUp} label="Usos registrados" value={totalUses}/><Stat icon={Clock3} label="Duración promedio" value={done.length?Math.round(done.reduce((a,w)=>a+Number(w.duration||0),0)/done.length)+' min':'—'}/></section><div className="content-grid"><section className="panel"><div className="panel-head"><div><span className="eyebrow">HISTORIAL</span><h3>Entrenamientos recientes</h3></div><button className="text-btn" onClick={()=>setTab('Entrenamientos')}>Ver todos <ChevronRight size={15}/></button></div>{done.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(w=><div className="workout-row" key={w.id}><div className="date-chip"><b>{new Date(w.date+'T12:00:00').getDate()}</b><small>{new Date(w.date+'T12:00:00').toLocaleDateString('es-CO',{month:'short'})}</small></div><div className="grow"><b>{w.title}</b><small>{w.items.length} ejercicios · {w.duration} min</small></div><ChevronRight size={17}/></div>)}{!workouts.length&&<Empty text="Aún no hay entrenamientos registrados."/>}</section><section className="panel"><div className="panel-head"><div><span className="eyebrow">DISTRIBUCIÓN</span><h3>Uso por categoría</h3></div></div>{stats.map(s=><div className="bar-row" key={s.name}><div><span>{s.name}</span><b>{s.count}</b></div><div className="bar"><i style={{width:(s.count/Math.max(...stats.map(x=>x.count),1)*100)+'%'}}/></div></div>)}</section></div></>}
+  {tab==='Biblioteca'&&<><div className="toolbar"><div className="search"><Search size={17}/><input placeholder="Buscar ejercicio..." value={query} onChange={e=>setQuery(e.target.value)}/></div><select value={cat} onChange={e=>setCat(e.target.value)}><option>Todas</option>{CATS.map(c=><option key={c}>{c}</option>)}</select></div><div className="panel"><div className="panel-head"><div><span className="eyebrow">ALMACÉN DE MOVIMIENTOS</span><h3>Biblioteca de ejercicios <small className="count">{filtered.length}</small></h3></div></div><div className="exercise-grid">{filtered.map(e=><article className="exercise-card" key={e.id}><div className="exercise-top"><span className="tag">{e.category}</span><button className="mini-icon" onClick={()=>removeExercise(e.id)}><Trash2 size={15}/></button></div><h4>{e.name}</h4><p>{e.pattern||'Patrón no definido'}</p><div className="exercise-meta"><span>{e.muscles||'—'}</span><span>{usesOf(e.name)} usos</span></div></article>)}</div>{!filtered.length&&<Empty text="No hay ejercicios con esos filtros."/>}</div><section className="panel add-panel"><div className="panel-head"><div><span className="eyebrow">AMPLIAR BIBLIOTECA</span><h3>Agregar ejercicio</h3></div></div><div className="form-grid"><Field label="Nombre"><input value={newEx.name} onChange={e=>setNewEx({...newEx,name:e.target.value})} placeholder="Ej. Hip Airplane"/></Field><Field label="Categoría"><select value={newEx.category} onChange={e=>setNewEx({...newEx,category:e.target.value})}>{CATS.map(c=><option key={c}>{c}</option>)}</select></Field><Field label="Patrón de movimiento"><input value={newEx.pattern} onChange={e=>setNewEx({...newEx,pattern:e.target.value})} placeholder="Ej. estabilidad de cadera"/></Field><Field label="Grupo muscular"><input value={newEx.muscles} onChange={e=>setNewEx({...newEx,muscles:e.target.value})} placeholder="Ej. glúteos"/></Field><Field label="Material"><input value={newEx.equipment} onChange={e=>setNewEx({...newEx,equipment:e.target.value})} placeholder="Ej. banda"/></Field><Field label="Nivel"><select value={newEx.level} onChange={e=>setNewEx({...newEx,level:e.target.value})}><option>Todos</option><option>Inicial</option><option>Mixto</option><option>Avanzado</option></select></Field></div><button className="primary-btn" onClick={addExercise}><Plus size={17}/> Agregar a biblioteca</button></section></>}
+  {tab==='Entrenamientos'&&<><div className="page-actions"><div><span className="eyebrow">REGISTRO HISTÓRICO</span><h2>Clases y WODs</h2></div><button className="primary-btn" onClick={()=>setShowForm(!showForm)}><Plus size={17}/> Nuevo entrenamiento</button></div>{showForm&&<section className="panel form-panel"><div className="panel-head"><h3>Nuevo entrenamiento</h3><button className="mini-icon" onClick={()=>setShowForm(false)}><X size={17}/></button></div><div className="form-grid"><Field label="Nombre de la clase"><input value={newW.title} onChange={e=>setNewW({...newW,title:e.target.value})} placeholder="Ej. Clean and Jerk"/></Field><Field label="Fecha"><input type="date" value={newW.date} onChange={e=>setNewW({...newW,date:e.target.value})}/></Field><Field label="Duración (min)"><input type="number" value={newW.duration} onChange={e=>setNewW({...newW,duration:e.target.value})}/></Field><Field label="Notas"><input value={newW.notes} onChange={e=>setNewW({...newW,notes:e.target.value})} placeholder="Objetivo o indicaciones"/></Field></div><div className="select-exercises"><b>Agregar ejercicios de biblioteca</b><div className="pick-list">{exercises.map(e=><label key={e.id}><input type="checkbox" checked={selected.some(s=>s.exerciseId===e.id)} onChange={ev=>setSelected(ev.target.checked?[...selected,{exerciseId:e.id,name:e.name,category:e.category,sets:'1',reps:'Según programación'}]:selected.filter(s=>s.exerciseId!==e.id))}/><span>{e.name}</span><small>{e.category}</small></label>)}</div></div><div className="form-grid"><Field label="Movimiento WOD libre"><input value={newW.wod} onChange={e=>setNewW({...newW,wod:e.target.value})} placeholder="Ej. 15 Clean and Jerks unbroken"/></Field><Field label="Series / rondas"><input value={newW.wodSets} onChange={e=>setNewW({...newW,wodSets:e.target.value})}/></Field><Field label="Repeticiones / tiempo"><input value={newW.wodReps} onChange={e=>setNewW({...newW,wodReps:e.target.value})}/></Field></div><button className="primary-btn" onClick={addWorkout}><Save size={17}/> Guardar entrenamiento</button></section>}<div className="panel">{workouts.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(w=><div className="history-item" key={w.id}><div className="history-date">{w.date}</div><div className="grow"><b>{w.title}</b><p>{w.items.map(i=>i.name).join(' · ')}</p></div><span className="duration">{w.duration} min</span><div className="history-actions">{isPlanned(w)&&<><span className="badge planned">Planificada</span><button className="mini-icon" title="Marcar como realizada" onClick={()=>markDone(w)}><CheckCircle2 size={16}/></button></>}<button className="mini-icon" title="Descargar PDF" onClick={()=>downloadWorkoutPDF(w).catch(e=>notify('No se pudo generar el PDF: '+e.message))}><FileDown size={16}/></button><button className="mini-icon" title="Eliminar" onClick={()=>removeWorkout(w)}><Trash2 size={15}/></button></div></div>)}{!workouts.length&&<Empty text="Registra tu primera clase para comenzar el historial."/>}</div></>}
+  {tab==='Generador'&&<Generator index={index} exercises={exercises} onSave={saveWorkout} notify={notify}/>}
+  {tab==='Seguimiento'&&<Tracking workouts={workouts} index={index} levels={levels} onLevel={setLevel}/>}
   <footer>ANTOLOGIA BOX23 <span>TRAINING MANAGER · MVP 0.2</span></footer></main>{toast&&<div className="toast">{toast}</div>}
  </div>;
 }
 function Stat({icon:I,label,value}){return <div className="stat-card"><div className="stat-icon"><I size={20}/></div><div><b>{value}</b><span>{label}</span></div></div>}
 function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 function Empty({text}){return <div className="empty">{text}</div>}
-function Rank({name,count,max}){return <div className="rank"><div><span>{name}</span><b>{count}</b></div><div className="bar"><i style={{width:(count/max*100)+'%'}}/></div></div>}
 export default App;
