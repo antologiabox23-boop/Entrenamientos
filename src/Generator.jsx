@@ -1,0 +1,104 @@
+import React, { useState } from 'react';
+import { Plus, RefreshCw, X, Wand2, Save, CalendarDays, FileDown } from 'lucide-react';
+import { generate, pick, setRounds, minutes, totalMinutes, GSEC } from './lib/training/generator.js';
+import { lastUsed } from './lib/training/tracking.js';
+import { canonicalOf } from './lib/training/match.js';
+import { todayISO, fmtDate } from './lib/training/dates.js';
+import { downloadWorkoutPDF } from './lib/training/pdf.js';
+
+const CATEGORY = { act: 'Activación general', mov: 'Movilidad', fort: 'Fortalecimiento', esp: 'Activación específica', est: 'Estiramiento' };
+
+export default function Generator({ index, exercises, onSave, notify }) {
+  const [form, setForm] = useState({ wodText: '', title: '', date: todayISO(), total: 60, wodMin: '', specific: 'auto' });
+  const [plan, setPlan] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const set = k => e => setForm({ ...form, [k]: e.target.value });
+
+  const run = () => {
+    const p = generate({ ...form, index });
+    if (!p) return notify('Escribe al menos un movimiento del WOD');
+    setPlan(p);
+  };
+  const update = (k, rows) => setPlan({ ...plan, [k]: rows });
+  const edit = (k, i, field, value) => update(k, plan[k].map((x, j) => j === i ? { ...x, [field]: value } : x));
+  const swap = (k, i) => {
+    const x = pick(plan, k, index, plan[k][i]);
+    if (!x) return notify('No quedan más ejercicios para esta sección');
+    update(k, plan[k].map((y, j) => j === i ? x : y));
+  };
+  const add = k => {
+    const x = pick(plan, k, index);
+    if (!x) return notify('No quedan más ejercicios sin repetir');
+    update(k, [...plan[k], x]);
+  };
+
+  const toWorkout = planned => {
+    const toItem = (desc, category, sets, reps) => {
+      const c = canonicalOf(desc);
+      const own = c && exercises.find(e => canonicalOf(e.name)?.key === c.key);
+      return { exerciseId: own ? own.id : 'custom-' + (c ? c.key : crypto.randomUUID()), name: desc.trim(), category, sets, reps, ...(planned && { planned: true }) };
+    };
+    const section = k => (plan[k] || []).filter(x => x.desc.trim()).map(x => toItem(x.desc, CATEGORY[k], x.sets, x.reps));
+    return {
+      id: crypto.randomUUID(), date: form.date || todayISO(), duration: plan.total,
+      title: form.title.trim() || 'Entrenamiento ' + fmtDate(form.date || todayISO()),
+      notes: 'Generado según WOD' + (plan.matched.length ? '. Énfasis: ' + plan.matched.map(p => p.n).join(', ') : ''),
+      items: [...['act', 'mov', 'fort', 'esp'].flatMap(section), ...plan.wod.map(l => toItem(l, 'WOD', '', '')), ...section('est')]
+    };
+  };
+  const save = async planned => {
+    setSaving(true);
+    try { if (await onSave(toWorkout(planned))) setPlan(null); }
+    finally { setSaving(false); }
+  };
+  const pdf = () => downloadWorkoutPDF(toWorkout(true)).catch(e => notify('No se pudo generar el PDF: ' + e.message));
+
+  const total = plan ? Math.round(totalMinutes(plan)) : 0;
+  const diff = plan ? total - plan.total : 0;
+
+  return <>
+    <div className="page-actions"><div><span className="eyebrow">CLASE COMPLETA A PARTIR DEL WOD</span><h2>Generador de sesiones</h2></div></div>
+    <section className="panel">
+      <label className="field"><span>Movimientos del WOD (uno por línea)</span>
+        <textarea rows={5} value={form.wodText} onChange={set('wodText')} placeholder={'For time\n1600 m Run\n10 Rope climbs'} /></label>
+      <div className="gen-fields">
+        <label className="field"><span>Título</span><input value={form.title} onChange={set('title')} /></label>
+        <label className="field"><span>Fecha</span><input type="date" value={form.date} onChange={set('date')} /></label>
+        <label className="field"><span>Clase (min)</span><input type="number" value={form.total} onChange={set('total')} /></label>
+        <label className="field"><span>WOD estimado (min)</span><input type="number" value={form.wodMin} onChange={set('wodMin')} placeholder="auto" /></label>
+        <label className="field"><span>Activación específica</span><select value={form.specific} onChange={set('specific')}><option value="auto">Automática</option><option value="si">Sí, incluir</option><option value="no">No incluir</option></select></label>
+      </div>
+      <button className="primary-btn" onClick={run}><Wand2 size={16} /> Generar sesión</button>
+    </section>
+
+    {plan && <>
+      <section className="panel">
+        <div className="panel-head"><h3>Duración: {total} min de {plan.total}</h3>
+          <span className={'badge ' + (Math.abs(diff) <= 3 ? 'ok' : 'warn')}>{Math.abs(diff) <= 3 ? 'Cuadra' : diff > 0 ? `Sobran ${diff} min` : `Faltan ${-diff} min`}</span></div>
+        {GSEC.filter(([k]) => plan[k]).map(([k, title]) => <div className="gen-section" key={k}>
+          <div className="gen-head"><b>{title}</b>
+            <label>Rondas <input type="number" min="1" max="6" value={plan.rounds[k]} onChange={e => setPlan(setRounds(plan, k, Math.max(1, +e.target.value || 1)))} /></label>
+            <span className="subtle">≈ {Math.round(minutes(plan, k))} min</span></div>
+          {plan[k].map((x, i) => {
+            const u = lastUsed(x.desc, index);
+            return <div className="gen-row" key={i}>
+              <input aria-label="Ejercicio" value={x.desc} onChange={e => edit(k, i, 'desc', e.target.value)} />
+              <span className={'badge ' + u.tone} title="Última vez usado">{u.label}</span>
+              <input aria-label="Repeticiones o tiempo" value={x.reps} onChange={e => edit(k, i, 'reps', e.target.value)} placeholder="reps / tiempo" />
+              <button className="mini-icon" title="Cambiar por otro" onClick={() => swap(k, i)}><RefreshCw size={14} /></button>
+              <button className="mini-icon" title="Quitar" onClick={() => update(k, plan[k].filter((_, j) => j !== i))}><X size={14} /></button>
+            </div>;
+          })}
+          <button className="text-btn" onClick={() => add(k)}><Plus size={13} /> Sugerir otro</button>
+          <button className="text-btn" onClick={() => update(k, [...plan[k], { desc: '', sets: String(plan.rounds[k]), reps: '' }])}><Plus size={13} /> Manual</button>
+        </div>)}
+        <div className="gen-section"><div className="gen-head"><b>WOD ({plan.wodMin} min)</b></div>{plan.wod.map((l, i) => <p key={i} className="wod-line">{l}</p>)}</div>
+        <div className="gen-actions">
+          <button className="primary-btn" disabled={saving} onClick={() => save(false)}><Save size={16} /> Guardar como realizada</button>
+          <button className="ghost-btn" disabled={saving} onClick={() => save(true)}><CalendarDays size={16} /> Guardar como planificada</button>
+          <button className="ghost-btn" onClick={pdf}><FileDown size={16} /> PDF</button>
+        </div>
+      </section>
+    </>}
+  </>;
+}

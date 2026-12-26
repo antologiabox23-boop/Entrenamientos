@@ -1,0 +1,56 @@
+// Portado del Box Trainer (index.html, commit 0cb350a).
+export const PROG_ALIAS = {
+pull_up:['Pull-up con banda','Jumping pull-up','Pull-up estricto + lastre','Dominada con banda','Dominadas con banda'],
+push_up:['Push-up en pared','Push-up en rodillas','Push-up completo + lastre','Flexiones en pared','Flexiones en rodillas'],
+burpee:['Burpee sin push-up','Burpee con salto','Burpee con salto + pull-up'],
+box_jump:['Box jump bajo','Box jump medio','Box jump alto','Step-up'],
+hspu:['Pike push-up','Handstand contra pared','Handstand push-up kipping','Handstand push-up estricto','HSPU kipping','HSPU estricto'],
+handstand:['Handstand walk libre','Handstand wall lateral walking','Handstand shoulder taps','Handstand hold','Handstand walk +3 pasos'],
+wall_walk:['Wall walk parcial','Wall walk completo','Wall walk + toque de pecho','Wall walk completo sin pausa','Inclinación contra pared','Wall walk'],
+t2b:['Toes-to-rig','Toes-to-bar asistido','Toes-to-bar estricto','Knee raises','Rodillas al pecho en barra'],
+rope_climb:['Rope pull','Rope climb asistido','Rope climb con piernas','Rope climb sin piernas','Rope climb +1 subida'],
+muscle_up:['Pull-up explosivo','Transition drills','Muscle-up con banda','Muscle-up estricto'],
+row:['500 m continuos','1000 m continuos','2000 m','2000 m < 8:30','2000 m < 8:00','2000 m < 7:30'],
+run:['5K continuo','5K < 25 min','10K continuo','10K < 50 min','Caminar-trotar 20 min'],
+double_under:['Single unders 100','Single unders 300','Double unders 20 seguidos','Double unders 50 seguidos','Double unders 100 seguidos'],
+kb_swing:['KB swing con poco peso','KB swing 16 kg','KB swing 20 kg','KB swing 24 kg','KB swing 24 kg x 20'],
+wall_ball:['Wall ball 4 kg','Wall ball 6 kg','Wall ball 9 kg'],
+air_squat:['Air squat 3x15','Air squat 3x25','Air squat 3x50','Air squat 100 reps continuas','Squat asistido a banco','Squat a banco'],
+deadlift:['Deadlift 80% PC','Deadlift 90% PC','Deadlift 100% PC','Deadlift 120% PC'],
+snatch:['Snatch 60% PC','Snatch 70% PC','Snatch 80% PC','Snatch 90% PC','Snatch con barra vacía'],
+thruster:['Thruster 50% PC','Thruster 60% PC','Thruster 70% PC','Thruster 80% PC','Thruster con barra vacía'],
+clean_jerk:['Clean & Jerk 60% PC','Clean & Jerk 70% PC','Clean & Jerk 80% PC','Clean & Jerk 90% PC'],
+pistol:['Pistol asistido a TRX','Pistol a banco','Pistol completo 1 por pierna','Pistol 5 por pierna','Pistol 10 por pierna'],
+front_squat:['Front squat con barra vacía','Front squat 60% PC','Front squat 70% PC','Front squat 80% PC','Front squat 90% PC'],
+back_squat:['Back squat con barra vacía','Back squat 80% PC','Back squat 90% PC','Back squat 100% PC','Back squat 120% PC'],
+clean:['Clean con barra vacía','Clean 60% PC','Clean 70% PC','Clean 80% PC','Clean 90% PC']
+};
+
+export const PROG = {
+pull_up:{cat:'gimnastic',steps:['Pull-up con banda','Jumping pull-up','Pull-up estricto','Pull-up estricto + lastre','Pull-up estricto +1 rep'],metric:'Reps',criterion:'Completar 5×5 estrictas con RPE ≤ 8',fallback:'Bajar a banda o jumping pull-up'},
+push_up:{cat:'gimnastic',steps:['Push-up en pared','Push-up en rodillas','Push-up completo','Push-up completo + lastre','Push-up completo +1 rep'],metric:'Reps',criterion:'Completar 4×15 completas sin perder línea',fallback:'Bajar a rodillas o pared'},
+burpee:{cat:'gimnastic',steps:['Burpee sin push-up','Burpee completo','Burpee con salto','Burpee con salto + pull-up','Burpee con salto +1 rep'],metric:'Reps',criterion:'Completar 10×10 con ritmo constante',fallback:'Bajar a burpee sin push-up'},
+box_jump:{cat:'gimnastic',steps:['Step-up','Box jump bajo','Box jump medio','Box jump alto','Box jump alto +1 rep'],metric:'Reps',criterion:'Completar 5×5 con aterrizaje controlado',fallback:'Bajar altura 10-15 cm'},
+hspu:{cat:'gimnastic',steps:['Pike push-up','Handstand contra pared','Handstand push-up kipping','Handstand push-up estricto','HSPU estricto +2 reps'],metric:'Reps',criterion:'Completar 5×3 estrictas con ROM completo',fallback:'Bajar a pike o HSPU con banda'},
+handstand:{cat:'gimnastic',steps:['Handstand hold','Handstand shoulder taps','Handstand wall lateral walking','Handstand walk libre','Handstand walk +3 pasos'],metric:'Pasos / seg',criterion:'Mantener 30 s libre sin tocar pared',fallback:'Bajar a hold contra pared'},
+wall_walk:{cat:'gimnastic',steps:['Inclinación contra pared','Wall walk parcial','Wall walk completo','Wall walk + toque de pecho','Wall walk completo sin pausa'],metric:'Reps / seg',criterion:'Completar 3 series sin dolor lumbar',fallback:'Bajar a inclinación contra pared'},
+t2b:{cat:'gimnastic',steps:['Knee raises','Toes-to-rig','Toes-to-bar asistido','Toes-to-bar estricto','Toes-to-bar +2 reps'],metric:'Reps',criterion:'Completar 4×8 estrictas sin balanceo',fallback:'Bajar a knee raises o asistido'},
+rope_climb:{cat:'gimnastic',steps:['Rope pull','Rope climb asistido','Rope climb con piernas','Rope climb sin piernas','Rope climb +1 subida'],metric:'Reps',criterion:'Subir 3 veces seguidas con técnica',fallback:'Bajar a rope pull o asistido'},
+muscle_up:{cat:'gimnastic',steps:['Pull-up explosivo','Transition drills','Muscle-up con banda','Muscle-up estricto','Muscle-up estricto +3 reps'],metric:'Reps',criterion:'Completar 3 reps estrictas sin banda',fallback:'Bajar a muscle-up con banda'},
+row:{cat:'resistance',steps:['500 m continuos','1000 m continuos','2000 m < 8:30','2000 m < 8:00','2000 m < 7:30'],metric:'Tiempo / distancia',criterion:'Completar 2K con ritmo sostenido y RPE ≤ 8',fallback:'Bajar a 1000 m o 500 m'},
+run:{cat:'resistance',steps:['Caminar-trotar 20 min','5K continuo','5K < 25 min','10K continuo','10K < 50 min'],metric:'Tiempo / distancia',criterion:'Completar 10K sin parar y sin dolor',fallback:'Bajar a 5K o caminar-trotar'},
+double_under:{cat:'resistance',steps:['Single unders 100','Single unders 300','Double unders 20 seguidos','Double unders 50 seguidos','Double unders 100 seguidos'],metric:'Reps',criterion:'Completar 50 DU sin fallar más de 2 veces',fallback:'Bajar a single unders'},
+kb_swing:{cat:'resistance',steps:['KB swing con poco peso (8-12 kg)','KB swing 16 kg x 15','KB swing 20 kg x 15','KB swing 24 kg x 15','KB swing 24 kg x 20'],metric:'Reps / peso',criterion:'Completar 5×15 con cadera explosiva y espalda neutra',fallback:'Bajar peso 4 kg o reducir reps'},
+wall_ball:{cat:'resistance',steps:['Wall ball 4 kg x 10','Wall ball 6 kg x 15','Wall ball 9 kg x 15','Wall ball 9 kg x 20','Wall ball 9 kg x 30'],metric:'Reps / peso',criterion:'Completar 5×20 sin perder ritmo ni profundidad',fallback:'Bajar peso o reps'},
+air_squat:{cat:'weightlifting',steps:['Squat asistido a banco','Air squat 3×15','Air squat 3×25','Air squat 3×50','Air squat 100 reps continuas'],metric:'Reps',criterion:'Completar 100 reps con técnica y sin dolor',fallback:'Bajar a squat a banco'},
+deadlift:{cat:'weightlifting',steps:['Peso muerto rumano con KB','Deadlift 80% PC','Deadlift 90% PC','Deadlift 100% PC','Deadlift 120% PC'],metric:'%PC / 1RM',criterion:'Completar 4×3 con espalda neutra y RPE ≤ 8',fallback:'Bajar 10% de carga o a rumano'},
+snatch:{cat:'weightlifting',steps:['Snatch con barra vacía','Snatch 60% PC','Snatch 70% PC','Snatch 80% PC','Snatch 90% PC'],metric:'%PC / 1RM',criterion:'Completar 5×2 con recepción estable',fallback:'Bajar 10% o hacer power snatch'},
+thruster:{cat:'weightlifting',steps:['Thruster con barra vacía','Thruster 50% PC','Thruster 60% PC','Thruster 70% PC','Thruster 80% PC'],metric:'%PC / 1RM',criterion:'Completar 4×5 sin perder profundidad',fallback:'Bajar 10% o hacer front squat'},
+clean_jerk:{cat:'weightlifting',steps:['Clean con barra vacía','Clean & Jerk 60% PC','Clean & Jerk 70% PC','Clean & Jerk 80% PC','Clean & Jerk 90% PC'],metric:'%PC / 1RM',criterion:'Completar 5×2 con jerk sólido',fallback:'Bajar 10% o separar clean y jerk'},
+pistol:{cat:'weightlifting',steps:['Pistol asistido a TRX','Pistol a banco','Pistol completo 1 por pierna','Pistol 5 por pierna','Pistol 10 por pierna'],metric:'Reps',criterion:'Completar 3×8 por pierna sin apoyo',fallback:'Bajar a banco o TRX'},
+front_squat:{cat:'weightlifting',steps:['Front squat con barra vacía','Front squat 60% PC','Front squat 70% PC','Front squat 80% PC','Front squat 90% PC'],metric:'%PC / 1RM',criterion:'Completar 5×5 con torso vertical',fallback:'Bajar 10% o hacer goblet squat'},
+back_squat:{cat:'weightlifting',steps:['Back squat con barra vacía','Back squat 80% PC','Back squat 90% PC','Back squat 100% PC','Back squat 120% PC'],metric:'%PC / 1RM',criterion:'Completar 5×5 con profundidad completa',fallback:'Bajar 10% o hacer box squat'},
+clean:{cat:'weightlifting',steps:['Clean con barra vacía','Clean 60% PC','Clean 70% PC','Clean 80% PC','Clean 90% PC'],metric:'%PC / 1RM',criterion:'Completar 5×3 con recepción en cuartos',fallback:'Bajar 10% o hacer hang clean'}
+};
+
+export const PROG_CAT = {gimnastic:'Gimnásticos', resistance:'Resistencia', weightlifting:'Halterofilia'};
