@@ -11,7 +11,7 @@ const seed = [
  {id:'e6',name:'Clean and Jerk',category:'WOD',pattern:'Levantamiento olímpico',muscles:'Cuerpo completo',equipment:'Barra',level:'Mixto'},
  {id:'e7',name:'Cossack Squat',category:'Movilidad',pattern:'Sentadilla lateral',muscles:'Aductores / cadera',equipment:'Peso corporal',level:'Mixto'},
  {id:'e8',name:'Single Leg Glute Bridge',category:'Fortalecimiento',pattern:'Extensión de cadera',muscles:'Glúteos',equipment:'Mat',level:'Todos'},
- {id:'e9',name:"World´s Greatest Stretch",category:'Movilidad',pattern:'Movilidad global',muscles:'Cadera / columna torácica',equipment:'Peso corporal',level:'Todos'},
+ {id:'e9',name:"World's Greatest Stretch",category:'Movilidad',pattern:'Movilidad global',muscles:'Cadera / columna torácica',equipment:'Peso corporal',level:'Todos'},
  {id:'e10',name:'Burpee',category:'WOD',pattern:'Empuje / acondicionamiento',muscles:'Cuerpo completo',equipment:'Peso corporal',level:'Mixto'}
 ];
 const demo = [{id:'w1',date:'2026-12-14',title:'Clean and Jerk – 15 reps unbroken',duration:60,notes:'Buscar carga manteniendo las 15 repeticiones sin soltar la barra.',items:[{exerciseId:'e2',name:'Ankle Rocks',category:'Movilidad',sets:'1',reps:'10 por lado'},{exerciseId:'e3',name:'Front Rack Stretch',category:'Movilidad',sets:'1',reps:'30 seg'},{exerciseId:'e1',name:'Dead Bug',category:'Fortalecimiento',sets:'1',reps:'10'},{exerciseId:'e5',name:'Clean Pull',category:'Activación específica',sets:'1',reps:'8'},{exerciseId:'e6',name:'Clean and Jerk',category:'WOD',sets:'1',reps:'15 unbroken'}]}];
@@ -48,3 +48,5 @@ function Stat({icon:I,label,value}){return <div className="stat-card"><div class
 function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 function Empty({text}){return <div className="empty">{text}</div>}
 function Rank({name,count,max}){return <div className="rank"><div><span>{name}</span><b>{count}</b></div><div className="bar"><i style={{width:(count/max*100)+'%'}}/></div></div>}
+
+export default App;
