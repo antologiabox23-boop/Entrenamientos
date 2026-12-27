@@ -25,3 +25,10 @@ button:disabled{opacity:.55;cursor:default}
 .step.on{background:var(--primary);color:#152332;font-weight:700}
 .history-actions{display:flex;gap:6px;align-items:center}
 @media(max-width:720px){.gen-row{grid-template-columns:minmax(0,1fr) 56px 28px 28px}.gen-row input[aria-label^="Repe"]{grid-column:1/-1;order:5}.history-item{flex-wrap:wrap}}
+.workout-toggle{width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--light);text-align:left}
+.workout-toggle .grow small{margin-top:3px}
+.workout-detail{padding:10px 0 20px}
+.detail-row{display:grid;grid-template-columns:minmax(0,1fr) 80px minmax(0,170px);gap:10px;font-size:12px;padding:4px 0;color:#c2cad6}
+.edit-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 170px 28px;gap:7px;margin:6px 0}
+.edit-row input{font:inherit;font-size:12px;min-width:0;background:#222e41;color:var(--light);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+@media(max-width:720px){.detail-row{grid-template-columns:minmax(0,1fr) auto}.detail-row span:nth-child(3){grid-column:1/-1;color:var(--muted)}.detail-row span:nth-child(3):empty{display:none}.edit-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px}.edit-row input:first-child{grid-column:1/-1}}
