@@ -27,7 +27,7 @@ const mostFrequent = list => {
 export function buildLibrary(workouts, rows) {
   const map = new Map();
   const entry = c => {
-    if (!map.has(c.key)) map.set(c.key, { key: c.key, name: c.name, known: c.known, pat: c.pat, uses: 0, last: '', variants: new Map(), rows: [], sections: [], names: [], override: '' });
+    if (!map.has(c.key)) map.set(c.key, { key: c.key, name: c.name, known: c.known, pat: c.pat, uses: 0, last: '', variants: new Map(), rows: [], sections: [], names: [], override: '', label: '', items: 0, hiddenItems: 0 });
     return map.get(c.key);
   };
   workouts.forEach(w => {
@@ -41,6 +41,9 @@ export function buildLibrary(workouts, rows) {
       e.sections.push(i.category);
       e.names.push(i.merged || cleanName(i.name));
       if (i.group) e.override = i.group;
+      if (i.label) e.label = i.label;
+      e.items++;
+      if (i.hidden) e.hiddenItems++;
       if (!planned && !seen.has(c.key)) { seen.add(c.key); e.uses++; if (w.date > e.last) e.last = w.date; }
     });
   });
@@ -52,10 +55,15 @@ export function buildLibrary(workouts, rows) {
     e.sections.push(r.category);
   });
   return [...map.values()].map(e => {
-    if (!e.known) e.name = mostFrequent(e.names) || e.rows[0]?.name || e.name;
+    const texts = [e.name, ...e.variants.keys(), ...e.names, ...e.rows.map(r => r.name)];
+    // Oculto mientras no se vuelva a usar en una clase nueva.
+    e.hidden = e.items > 0 && e.hiddenItems === e.items && !e.rows.length;
+    if (e.label) e.name = e.label;
+    else if (!e.known) e.name = mostFrequent(e.names) || e.rows[0]?.name || e.name;
     // En las filas de la biblioteca, una categoría con nombre de grupo es una elección manual.
     const chosen = e.override || e.rows.find(r => ['Core', 'Principales', 'Activación'].includes(r.category))?.category;
-    return { ...e, group: chosen || automaticGroup(e.key, mostFrequent(e.sections)) };
+    const target = [mostFrequent(e.names), ...texts].find(t => t && canonicalOf(t)?.key === e.key) || e.name;
+    return { ...e, target, group: chosen || automaticGroup(e.key, mostFrequent(e.sections)) };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -70,17 +78,33 @@ const rewrite = (workouts, change) => workouts.map(w => {
 
 export const mergeChanges = (workouts, from, to) => rewrite(workouts, i => {
   if (canonicalOf(i.name)?.key !== from.key) return i;
-  const { merged, own, group, ...rest } = i;
-  return { ...rest, ...(baseOf(i.name).key !== to.key && { merged: to.name }), ...(to.override && { group: to.override }) };
+  const { merged, own, group, label, hidden, ...rest } = i;
+  return { ...rest, ...(baseOf(i.name).key !== to.key && { merged: to.target }), ...(to.override && { group: to.override }), ...(to.label && { label: to.label }) };
 });
 
 export const splitChanges = (workouts, entry, variant) => rewrite(workouts, i => {
   if (i.name !== variant) return i;
-  const { merged, own, group, ...rest } = i;
+  const { merged, own, group, label, hidden, ...rest } = i;
   return baseOf(i.name).key === entry.key ? { ...rest, own: true } : rest;
 });
 
 export const groupChanges = (workouts, entry, group) => rewrite(workouts, i => canonicalOf(i.name)?.key === entry.key ? { ...i, group } : i);
+
+const sameEntry = (entry, change) => i => canonicalOf(i.name)?.key === entry.key ? change(i) : i;
+
+// Editar: cambia el nombre en la biblioteca y, si se pide, también el texto de las clases
+// (conservando la cantidad escrita delante, por ejemplo "10 ").
+export const renameChanges = (workouts, entry, name, rewriteText) => rewrite(workouts, sameEntry(entry, i => {
+  if (!rewriteText) return { ...i, label: name };
+  const { merged, own, label, ...rest } = i;
+  const prefix = i.name.slice(0, i.name.length - cleanName(i.name).length);
+  return { ...rest, name: prefix + name, label: name, group: entry.group };
+}));
+export const hideChanges = (workouts, entry) => rewrite(workouts, sameEntry(entry, i => ({ ...i, hidden: true })));
+export const removeChanges = (workouts, entry) => workouts.map(w => {
+  const items = (w.items || []).filter(i => canonicalOf(i.name)?.key !== entry.key);
+  return items.length === (w.items || []).length ? null : { ...w, items };
+}).filter(Boolean);
 
 // Posibles duplicados: nombres casi iguales o con las mismas palabras (en español o inglés).
 const IGNORE = new Set('con de del a la el en the with banda banded band miniband mini pvc db kb barra mancuerna kettlebell'.split(' '));
