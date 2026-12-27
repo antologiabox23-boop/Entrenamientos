@@ -72,6 +72,12 @@ export function setUserRules(workouts) {
   const items = workouts.flatMap(w => w.items || []);
   items.forEach(i => { if (i.own && cleanDesc(i.name)) OWN.add(cleanDesc(i.name)); });
   items.forEach(i => { const c = i.merged && baseOf(i.name); if (c) MERGED.set(c.key, i.merged); });
+  // Un nombre editado en la biblioteca también reconoce ese ejercicio cuando se vuelve a escribir.
+  items.forEach(i => {
+    const c = i.label && baseOf(i.label);
+    const value = i.merged || i.name;
+    if (c && !MERGED.has(c.key) && baseOf(value)?.key !== c.key) MERGED.set(c.key, value);
+  });
 }
 
 export function canonicalOf(desc){
