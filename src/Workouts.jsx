@@ -29,7 +29,8 @@ export default function Workouts({ workouts, categories, onUpdate, onMarkDone, o
       const name = i.name.trim();
       // Si cambió el ejercicio, se actualiza también su identificador.
       const before = workouts.find(w => w.id === draft.id).items.some(o => o.exerciseId === i.exerciseId && o.name === name);
-      return { ...i, name, exerciseId: before ? i.exerciseId : 'custom-' + (canonicalOf(name)?.key || crypto.randomUUID()), ...(planned && { planned: true }) };
+      const { merged, own, group, ...plain } = i;
+      return { ...(before ? i : plain), name, exerciseId: before ? i.exerciseId : 'custom-' + (canonicalOf(name)?.key || crypto.randomUUID()), ...(planned && { planned: true }) };
     });
     if (!items.length) return notify('Agrega al menos un ejercicio');
     setSaving(true);

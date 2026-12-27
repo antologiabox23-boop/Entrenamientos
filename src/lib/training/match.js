@@ -61,7 +61,29 @@ function findAlias(clean){
   }
   return null;
 }
+// Decisiones del entrenador. Se guardan en los propios ejercicios de cada clase
+// (merged = unificado con otro, own = separado como ejercicio aparte), sin tocar la base de datos.
+let MERGED = new Map();
+let OWN = new Set();
+
+export function setUserRules(workouts) {
+  MERGED = new Map();
+  OWN = new Set();
+  const items = workouts.flatMap(w => w.items || []);
+  items.forEach(i => { if (i.own && cleanDesc(i.name)) OWN.add(cleanDesc(i.name)); });
+  items.forEach(i => { const c = i.merged && baseOf(i.name); if (c) MERGED.set(c.key, i.merged); });
+}
+
 export function canonicalOf(desc){
+  const c = baseOf(desc);
+  if (!c) return null;
+  const target = MERGED.get(c.key);
+  return (target && baseOf(target)) || c;
+}
+
+export function baseOf(desc){
+  const own = cleanDesc(desc);
+  if (own && OWN.has(own)) return {key:'own:'+own,name:titleCase(own),cat:'Otro',pat:'otro',known:false};
   const f = singTokens(norm(desc));
   if(f){
     const ex=findAliasExact(f); if(ex){ const e=LIB_MAP[ex]; return {key:ex,name:e.n,cat:e.c,pat:e.p,known:true}; }

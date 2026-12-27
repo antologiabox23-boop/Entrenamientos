@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { byGroup } from './lib/training/groups.js';
 import { patternBalance, staleExercises, weeklyVolume, doneWorkouts } from './lib/training/tracking.js';
 import { PATL } from './lib/training/library.js';
 import { PROG, PROG_CAT } from './lib/training/progressions.js';
@@ -10,7 +11,9 @@ const NAME = Object.fromEntries(LIB.map(e => [e.id, e.n]));
 
 const Bar = ({ label, value, max, extra }) => <div className="rank"><div><span>{label}{extra && <small> · {extra}</small>}</span><b>{value}</b></div><div className="bar"><i style={{ width: (value / Math.max(max, 1) * 100) + '%' }} /></div></div>;
 
-export default function Tracking({ workouts, index, levels, onLevel }) {
+export default function Tracking({ workouts, index, library, levels, onLevel }) {
+  const groupOfKey = useMemo(() => Object.fromEntries(library.map(e => [e.key, e])), [library]);
+  const grouped = items => byGroup(items.map(o => ({ ...o, name: groupOfKey[o.key]?.name || o.name, group: groupOfKey[o.key]?.group || 'Fortalecimiento' })));
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null);
   const balance = useMemo(() => patternBalance(workouts), [workouts]);
@@ -32,20 +35,19 @@ export default function Tracking({ workouts, index, levels, onLevel }) {
     </div>
 
     <section className="panel"><div className="panel-head"><h3>Sin usar hace 14 días o más</h3></div>
-      {stale.length ? <div className="chips">{stale.map(o => <span className="badge fresh" key={o.key}>{o.name} · {daysBetween(o.last, todayISO())} d</span>)}</div>
+      {stale.length ? grouped(stale).map(g => <div key={g.group}><div className="pick-title">{g.group}</div><div className="chips">{g.list.map(o => <span className="badge fresh" key={o.key}>{o.name} · {daysBetween(o.last, todayISO())} d</span>)}</div></div>)
         : <p className="subtle">Nada pendiente por ahora.</p>}</section>
 
     <section className="panel"><div className="panel-head"><h3>Uso por ejercicio</h3><input className="inline-input" placeholder="Buscar…" value={q} onChange={e => setQ(e.target.value)} /></div>
-      {list.slice(0, 40).map(o => <div key={o.key}>
+      {grouped(list).map(g => <div key={g.group}><div className="pick-title">{g.group}</div>{g.list.map(o => <div key={o.key}>
         <button className="row-btn" aria-expanded={open === o.key} onClick={() => setOpen(open === o.key ? null : o.key)}>
           <span>{o.name}<small>{PATL[o.pat] || 'Otro'} · último {fmtDate(o.last)}</small></span><b>{o.sessions}</b></button>
         {open === o.key && <div className="detail">
           <p className="subtle">Escrito como: {[...o.variants.keys()].join(' · ')}</p>
           {o.history.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map((h, i) => <p key={i} className="wod-line">{fmtDate(h.date)} · {h.title} — {h.name} {[h.sets, h.reps].filter(Boolean).join(' × ')}</p>)}
         </div>}
-      </div>)}
+      </div>)}</div>)}
       {!list.length && <p className="subtle">Sin resultados.</p>}
-      {list.length > 40 && <p className="subtle">Mostrando 40 de {list.length}; usa el buscador.</p>}
     </section>
 
     <section className="panel"><div className="panel-head"><h3>Progresiones</h3></div>
