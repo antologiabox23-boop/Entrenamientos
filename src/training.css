@@ -41,3 +41,11 @@ select{font:inherit}
 .check{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--muted)}
 .card-options input:not([type=checkbox]){font:inherit;font-size:12px;width:100%;min-width:0;background:#222e41;color:var(--light);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
 .ghost-btn.danger{color:var(--secondary);border-color:var(--secondary);justify-content:center}
+.chips-field{display:grid;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted)}
+.chip.on{background:var(--mint,#5eead4);border-color:var(--mint,#5eead4);color:#10201d;font-weight:600}
+.card-summary{font-size:11px;color:var(--muted);margin:6px 0 0}
+.card-summary b{color:var(--light)}
+.card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sql{white-space:pre-wrap;font-size:11px;background:#222e41;border:1px solid var(--line);border-radius:9px;padding:10px;overflow-wrap:anywhere}
