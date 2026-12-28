@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import { Search, Trash2, Pencil } from 'lucide-react';
 import { GROUPS, byGroup, suggestions, pairId } from './lib/training/groups.js';
 import { fmtDate } from './lib/training/dates.js';
+import { proposeCard, savedCard } from './lib/training/cards.js';
+import ExerciseCard from './ExerciseCard.jsx';
+import sql from '../supabase/fichas.sql?raw';
 
 const IGNORED = 'abtm_not_duplicates';
 const readIgnored = () => { try { return JSON.parse(localStorage.getItem(IGNORED)) || []; } catch { return []; } };
 
-export default function Library({ library, onMerge, onSplit, onGroup, onRename, onHide, onRemove }) {
+export default function Library({ library, cards, cardsReady, onCard, onMerge, onSplit, onGroup, onRename, onHide, onRemove }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('Todos');
   const [openKey, setOpenKey] = useState(null);
@@ -21,6 +24,7 @@ export default function Library({ library, onMerge, onSplit, onGroup, onRename, 
   };
   const [ignored, setIgnored] = useState(readIgnored);
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState('Todas');
 
   const run = async action => { setBusy(true); try { await action(); } finally { setBusy(false); } };
   const ignore = (a, b) => {
@@ -30,11 +34,21 @@ export default function Library({ library, onMerge, onSplit, onGroup, onRename, 
   };
   const pairs = suggestions(library, ignored);
   const q = query.toLowerCase();
-  const shown = library.filter(e => (group === 'Todos' || e.group === group) && (e.name + ' ' + [...e.variants.keys()].join(' ')).toLowerCase().includes(q));
+  const pending = library.filter(e => !savedCard(e, cards)).length;
+  const shown = library.filter(e => (review === 'Todas' || (review === 'Revisadas') === !!savedCard(e, cards)) && (group === 'Todos' || e.group === group) && (e.name + ' ' + [...e.variants.keys()].join(' ')).toLowerCase().includes(q));
 
   return <>
     <div className="toolbar"><div className="search"><Search size={17} /><input placeholder="Buscar ejercicio..." value={query} onChange={e => setQuery(e.target.value)} /></div>
-      <select value={group} onChange={e => setGroup(e.target.value)}><option>Todos</option>{GROUPS.map(g => <option key={g}>{g}</option>)}</select></div>
+      <select value={group} onChange={e => setGroup(e.target.value)}><option>Todos</option>{GROUPS.map(g => <option key={g}>{g}</option>)}</select>
+      <select aria-label="Filtrar fichas" value={review} onChange={e => setReview(e.target.value)}><option value="Todas">Todas las fichas</option><option>Por revisar</option><option>Revisadas</option></select></div>
+
+    {!cardsReady && <section className="panel">
+      <div className="panel-head"><h3>Falta crear la tabla de fichas</h3></div>
+      <p className="subtle">Pega esto en Supabase &gt; SQL Editor, ejecútalo y recarga la página. Mientras tanto puedes ver las propuestas, pero no guardarlas.</p>
+      <pre className="sql">{sql}</pre>
+      <button className="ghost-btn" onClick={() => navigator.clipboard?.writeText(sql)}>Copiar instrucción</button>
+    </section>}
+    {cardsReady && library.length > 0 && <p className="subtle">{library.length - pending} de {library.length} fichas revisadas.</p>}
 
     {pairs.length > 0 && <section className="panel">
       <div className="panel-head"><h3>Posibles duplicados <small className="count">{pairs.length}</small></h3></div>
@@ -48,12 +62,18 @@ export default function Library({ library, onMerge, onSplit, onGroup, onRename, 
 
     {byGroup(shown).map(g => <section className="panel" key={g.group}>
       <div className="panel-head"><h3>{g.group === 'Principales' ? 'Principales (WOD y progresiones)' : g.group} <small className="count">{g.list.length}</small></h3></div>
-      <div className="exercise-grid">{g.list.map(e => <article className="exercise-card" key={e.key}>
+      <div className="exercise-grid">{g.list.map(e => { const saved = savedCard(e, cards), card = saved || proposeCard(e); return <article className="exercise-card" key={e.key}>
         <div className="exercise-top"><span className="tag">{e.uses} usos</span>
           <span><button className="mini-icon" title="Editar" aria-label={'Editar ' + e.name} onClick={() => toggle(e, 'edit')}><Pencil size={15} /></button>
             <button className="mini-icon" title="Eliminar" aria-label={'Eliminar ' + e.name} onClick={() => toggle(e, 'delete')}><Trash2 size={15} /></button></span></div>
         <h4>{e.name}</h4>
         <p>{e.last ? 'Último: ' + fmtDate(e.last) : 'Sin uso todavía'}</p>
+        <p className="card-summary"><b>{saved ? 'Ficha' : 'Propuesta'}:</b> {[card.use, card.pattern, card.primary].filter(Boolean).join(' · ')}{card.transfer.length > 0 && <><br />Transferencia alta: {card.transfer.join(', ')}</>}</p>
+        <div className="card-actions">
+          <button className="ghost-btn" aria-label={'Ficha de ' + e.name} onClick={() => toggle(e, 'card')}>{saved ? 'Ver o editar' : 'Revisar'}</button>
+          {!saved && cardsReady && card.pattern && card.primary && <button className="ghost-btn" aria-label={'Aprobar ficha de ' + e.name} disabled={busy} onClick={() => run(() => onCard(e, card))}>Está bien</button>}
+        </div>
+        {openKey === e.key && mode === 'card' && <ExerciseCard initial={card} busy={busy} canSave={cardsReady} onCancel={() => setOpenKey(null)} onSave={next => run(async () => { if (await onCard(e, next)) setOpenKey(null); })} />}
         {openKey === e.key && mode === 'delete' && <div className="card-options">
           {e.items > 0 ? <>
             <button className="ghost-btn" disabled={busy} onClick={() => run(async () => { await onHide(e); setOpenKey(null); })}>Quitar de la biblioteca</button>
@@ -73,7 +93,7 @@ export default function Library({ library, onMerge, onSplit, onGroup, onRename, 
           {e.variants.size > 0 && <div><span className="subtle">Escrito como:</span>
             {[...e.variants.keys()].map(v => <div className="variant" key={v}><span>{v}</span>{e.variants.size > 1 && <button className="text-btn" disabled={busy} onClick={() => run(() => onSplit(e, v))}>Separar</button>}</div>)}</div>}
         </div>}
-      </article>)}</div>
+      </article>; })}</div>
     </section>)}
     {!shown.length && <div className="panel"><div className="empty">No hay ejercicios con esos filtros.</div></div>}
   </>;

@@ -1,5 +1,6 @@
 // Portado del Box Trainer (index.html, commit 0cb350a).
 export const LIB = [
+{id:'knee_drops',n:'Squat Knee Drops',c:'Movilidad',p:'movilidad',a:'squat knee drop|squat knee drops|knee drop|knee drops'},
 {id:'deadlift',n:'Peso muerto',c:'Fuerza',p:'bisagra',a:'deadlift|peso muerto|dead lift|dl|peso muerto convencional|deadlift convencional'},
 {id:'rdl',n:'Peso muerto rumano',c:'Fuerza',p:'bisagra',a:'rdl|romanian deadlift|peso muerto rumano|deadlift rumano|peso muerto piernas rigidas|stiff leg deadlift|peso muerto rumano a una pierna'},
 {id:'sldl',n:'Peso muerto a una pierna',c:'Fuerza',p:'bisagra',a:'single leg deadlift|peso muerto a una pierna|peso muerto dominante a una pierna|b stance romanian deadlift|b stance rdl|peso muerto unilateral'},
