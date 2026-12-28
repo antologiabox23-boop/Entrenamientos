@@ -7,7 +7,8 @@ const CATEGORY = name => {
   if (/estiramiento/.test(n)) return 'Estiramiento';
   if (/especifica/.test(n)) return 'Activación específica';
   if (/movilidad/.test(n)) return 'Movilidad';
-  if (/fortalecimiento|core/.test(n)) return 'Fortalecimiento';
+  if (/fortalecimiento/.test(n)) return 'Fortalecimiento';
+  if (/core/.test(n)) return 'Core';
   if (/tecnica/.test(n)) return 'Técnica';
   return 'Activación general';
 };

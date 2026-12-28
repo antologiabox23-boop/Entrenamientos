@@ -6,16 +6,16 @@ import { canonicalOf } from './lib/training/match.js';
 import { todayISO, fmtDate } from './lib/training/dates.js';
 import { downloadWorkoutPDF } from './lib/training/pdf.js';
 
-const CATEGORY = { act: 'Activación general', mov: 'Movilidad', fort: 'Fortalecimiento', esp: 'Activación específica', est: 'Estiramiento' };
+const CATEGORY = { act: 'Activación general', mov: 'Movilidad', fort: 'Fortalecimiento', core: 'Core', esp: 'Activación específica', est: 'Estiramiento' };
 
-export default function Generator({ index, exercises, onSave, notify }) {
-  const [form, setForm] = useState({ wodText: '', title: '', date: todayISO(), total: 60, wodMin: '', specific: 'auto' });
+export default function Generator({ workouts, index, exercises, onSave, notify }) {
+  const [form, setForm] = useState({ wodText: '', title: '', date: todayISO(), total: 60, wodMin: '', specific: 'auto', style: 'auto' });
   const [plan, setPlan] = useState(null);
   const [saving, setSaving] = useState(false);
   const set = k => e => setForm({ ...form, [k]: e.target.value });
 
   const run = () => {
-    const p = generate({ ...form, index });
+    const p = generate({ ...form, workouts, index });
     if (!p) return notify('Escribe al menos un movimiento del WOD');
     setPlan(p);
   };
@@ -43,7 +43,7 @@ export default function Generator({ index, exercises, onSave, notify }) {
       id: crypto.randomUUID(), date: form.date || todayISO(), duration: plan.total,
       title: form.title.trim() || 'Entrenamiento ' + fmtDate(form.date || todayISO()),
       notes: 'Generado según WOD' + (plan.matched.length ? '. Énfasis: ' + plan.matched.map(p => p.n).join(', ') : ''),
-      items: [...['act', 'mov', 'fort', 'esp'].flatMap(section), ...plan.wod.map(l => toItem(l, 'WOD', '', '')), ...section('est')]
+      items: [...['act', 'mov', 'fort', 'core', 'esp'].flatMap(section), ...plan.wod.map(l => toItem(l, 'WOD', '', '')), ...section('est')]
     };
   };
   const save = async planned => {
@@ -67,6 +67,7 @@ export default function Generator({ index, exercises, onSave, notify }) {
         <label className="field"><span>Clase (min)</span><input type="number" value={form.total} onChange={set('total')} /></label>
         <label className="field"><span>WOD estimado (min)</span><input type="number" value={form.wodMin} onChange={set('wodMin')} placeholder="auto" /></label>
         <label className="field"><span>Activación específica</span><select value={form.specific} onChange={set('specific')}><option value="auto">Automática</option><option value="si">Sí, incluir</option><option value="no">No incluir</option></select></label>
+        <label className="field"><span>Core y fortalecimiento</span><select value={form.style} onChange={set('style')}><option value="auto">Según el WOD</option><option value="iso">Sostenido o controlado</option><option value="din">Dinámico</option><option value="mixto">Mixto</option></select></label>
       </div>
       <button className="primary-btn" onClick={run}><Wand2 size={16} /> Generar sesión</button>
     </section>
