@@ -6,8 +6,8 @@ import { canonicalOf, baseOf } from './match.js';
 export const GROUPS = ['Movilidad', 'Activación', 'Fortalecimiento', 'Core', 'Principales', 'Estiramiento'];
 const LIB_MAP = Object.fromEntries(LIB.map(e => [e.id, e]));
 const BY_TYPE = { movilidad: 'Movilidad', activacion: 'Activación', especifica: 'Activación', fortalecimiento: 'Fortalecimiento', principal: 'Principales', estiramiento: 'Estiramiento' };
-const BY_SECTION = { 'Activación general': 'Activación', 'Movilidad': 'Movilidad', 'Fortalecimiento': 'Fortalecimiento', 'Activación específica': 'Activación', 'Técnica': 'Activación', 'WOD': 'Principales', 'Estiramiento': 'Estiramiento' };
-export const SECTION_OF = { 'Movilidad': 'Movilidad', 'Activación': 'Activación general', 'Fortalecimiento': 'Fortalecimiento', 'Core': 'Fortalecimiento', 'Principales': 'WOD', 'Estiramiento': 'Estiramiento' };
+const BY_SECTION = { 'Activación general': 'Activación', 'Movilidad': 'Movilidad', 'Fortalecimiento': 'Fortalecimiento', 'Core': 'Core', 'Activación específica': 'Activación', 'Técnica': 'Activación', 'WOD': 'Principales', 'Estiramiento': 'Estiramiento' };
+export const SECTION_OF = { 'Movilidad': 'Movilidad', 'Activación': 'Activación general', 'Fortalecimiento': 'Fortalecimiento', 'Core': 'Core', 'Principales': 'WOD', 'Estiramiento': 'Estiramiento' };
 
 const automaticGroup = (key, category) => {
   if (PROG[key]) return 'Principales';

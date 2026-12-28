@@ -2,10 +2,11 @@
 import { GEN, P, CNT, GSEC } from './generatorData.js';
 import { canonicalOf, norm } from './match.js';
 import { daysBetween, todayISO } from './dates.js';
+import { pickVariant, variantHistory } from './variants.js';
 
 export { GSEC };
 const HARD = /muscle|toes|t2b|c2b|chest to bar|kip/i;
-const KEYS = ['act', 'mov', 'fort', 'esp', 'est'];
+const KEYS = ['act', 'mov', 'fort', 'core', 'esp', 'est'];
 
 const toItem = (a, rounds) => ({ desc: a[0], sets: String(rounds || 1), reps: a[2] || '' });
 
@@ -29,13 +30,16 @@ function pool(plan, k) {
   const g = x => plan.matched.flatMap(p => p[x] || []);
   if (k === 'act') return GEN.act;
   if (k === 'mov') return g('mov').concat(GEN.mov);
-  if (k === 'fort') return g('fort').concat(GEN.core);
   if (k === 'esp') return espSources(plan).flatMap(p => p.esp || []);
   return g('est').concat(GEN.est);
 }
 
 // Prioriza lo que lleva más tiempo sin usarse, con un poco de azar entre empates.
 export function pick(plan, k, index, skip, today = todayISO()) {
+  if (k === 'fort' || k === 'core') {
+    const v = pickVariant(k, { wod: plan.wod, style: plan.style, history: plan.history, chosen: (plan[k] || []).filter(x => x !== skip), skip, date: plan.date });
+    return v ? toItem(v, plan.rounds[k]) : null;
+  }
   const used = KEYS.flatMap(s => plan[s] || []).filter(x => x !== skip && x.desc).map(x => norm(x.desc));
   const seen = new Set();
   const candidates = pool(plan, k).filter(x => {
@@ -74,25 +78,25 @@ export function estimateWodMinutes(text) {
   return t ? +(t[1] || t[2]) : 15;
 }
 
-export function generate({ wodText, total = 60, wodMin, specific = 'auto', index }) {
+export function generate({ wodText, total = 60, wodMin, specific = 'auto', style = 'auto', date = todayISO(), workouts = [], index }) {
   const wod = wodText.split('\n').map(s => s.trim()).filter(Boolean);
   if (!wod.length) return null;
   const matched = Object.values(P).filter(p => wod.some(l => p.k.test(l)));
   const tech = matched.some(p => p.tech) || (matched.includes(P.pull) && HARD.test(wod.join(' ')));
   const need = (specific === 'si' || (specific === 'auto' && tech)) && matched.length > 0;
-  const plan = { wod, matched, total: +total || 60, wodMin: +wodMin || estimateWodMinutes(wod.join(' ')), rounds: {}, esp: null };
+  const plan = { wod, matched, total: +total || 60, wodMin: +wodMin || estimateWodMinutes(wod.join(' ')), rounds: {}, esp: null, style, date, history: variantHistory(workouts) };
 
   build(plan, 'est', 0, index);
   const prep = Math.max(6, plan.total - 10 - minutes(plan, 'est') - plan.wodMin);
-  const share = need ? { act: 0.15, mov: 0.25, fort: 0.3, esp: 0.3 } : { act: 0.2, mov: 0.35, fort: 0.45 };
+  const share = need ? { act: 0.15, mov: 0.25, fort: 0.17, core: 0.13, esp: 0.3 } : { act: 0.2, mov: 0.35, fort: 0.25, core: 0.2 };
   if (need) build(plan, 'esp', prep * share.esp, index);
-  ['act', 'mov', 'fort'].forEach(k => build(plan, k, prep * share[k], index));
+  ['act', 'mov', 'fort', 'core'].forEach(k => build(plan, k, prep * share[k], index));
 
   // Ajusta rondas hasta acercarse a la duración de la clase.
   for (let g = 0; g < 40; g++) {
     const t = totalMinutes(plan);
     if (plan.total - t <= 2.5) break;
-    const c = ['act', 'mov', 'fort', 'esp']
+    const c = ['act', 'mov', 'fort', 'core', 'esp']
       .filter(k => plan[k] && plan.rounds[k] < 4 && t + minutes(plan, k) / plan.rounds[k] <= plan.total + 2)
       .sort((a, b) => plan.rounds[a] - plan.rounds[b]);
     if (!c.length) break;

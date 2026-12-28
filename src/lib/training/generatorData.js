@@ -59,5 +59,5 @@ P.pull.k=/pull-?up|dominada|muscle|c2b|chest to bar|toes|t2b|anilla|kip|bar musc
 P.snatch.tech=P.clean.tech=P.press.tech=true;
 
 GEN.act=[["Pass-through con PVC (frontal y lateral)",1,"10",1],["Band frontal y lateral",1,"10",1],["Caminata lateral con banda",1,"10 por lado",1],["Lunges alternos",1,"10 por lado",1],["Patadas atrás (glute kicks)",1,"12 por lado",1],["Band Pull Apart",1,"12"],["Sentadilla con peso corporal",1,"10"],["Puente de glúteo con banda",1,"12"],["Good Morning con banda",1,"10"],["Skipping alto",1,"20 metros"]];
-export const CNT={act:3,mov:4,fort:4,esp:3,est:5};
-export const GSEC=[['act','Activación general'],['mov','Movilidad'],['fort','Fortalecimiento / core'],['esp','Activación específica'],['est','Estiramiento']];
+export const CNT={act:3,mov:4,fort:2,core:2,esp:3,est:5};
+export const GSEC=[['act','Activación general'],['mov','Movilidad'],['fort','Fortalecimiento'],['core','Core'],['esp','Activación específica'],['est','Estiramiento']];
