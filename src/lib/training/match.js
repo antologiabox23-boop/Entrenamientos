@@ -66,9 +66,10 @@ function findAlias(clean){
 let MERGED = new Map();
 let OWN = new Set();
 
-export function setUserRules(workouts) {
+// apart: nombres que una ficha marca como ejercicio independiente.
+export function setUserRules(workouts, apart = []) {
   MERGED = new Map();
-  OWN = new Set();
+  OWN = new Set(apart.map(cleanDesc).filter(Boolean));
   const items = workouts.flatMap(w => w.items || []);
   items.forEach(i => { if (i.own && cleanDesc(i.name)) OWN.add(cleanDesc(i.name)); });
   items.forEach(i => { const c = i.merged && baseOf(i.name); if (c) MERGED.set(c.key, i.merged); });

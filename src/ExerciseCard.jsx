@@ -18,6 +18,7 @@ export default function ExerciseCard({ initial, busy, canSave, error, onSave, on
     {select('Objetivo', 'objective', OBJECTIVES)}
     {select('Exigencia', 'demand', DEMANDS)}
     {chips('Transferencia alta a', 'transfer', LIFTS)}
+    {card.note && <p className="subtle">Nota: {card.note}</p>}
     <button className="primary-btn" disabled={busy || !canSave || !card.use} onClick={() => onSave(card)}>{busy ? 'Guardando…' : 'Guardar ficha'}</button>
     {!canSave && <span className="subtle">No se puede guardar: {error}. Revisa el aviso al inicio de la Biblioteca.</span>}
     <button className="text-btn" onClick={onCancel}>Cancelar</button>

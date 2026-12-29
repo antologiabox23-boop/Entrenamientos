@@ -3,6 +3,7 @@ import { GEN, P, CNT, GSEC } from './generatorData.js';
 import { canonicalOf, norm } from './match.js';
 import { daysBetween, todayISO } from './dates.js';
 import { pickVariant, variantHistory } from './variants.js';
+import { choose, analyze } from './engine.js';
 
 export { GSEC };
 const HARD = /muscle|toes|t2b|c2b|chest to bar|kip/i;
@@ -36,6 +37,12 @@ function pool(plan, k) {
 
 // Prioriza lo que lleva más tiempo sin usarse, con un poco de azar entre empates.
 export function pick(plan, k, index, skip, today = todayISO()) {
+  // Primero la biblioteca con fichas; si no hay candidatos, la lista base.
+  if (plan.library?.length) {
+    const chosen = KEYS.flatMap(s => plan[s] || []).filter(x => x !== skip && x.desc);
+    const v = choose(k, { list: plan.library, wod: plan.wod, style: plan.style, chosen, inSection: (plan[k] || []).filter(x => x !== skip), skip, date: plan.date });
+    if (v) return toItem(v, plan.rounds[k]);
+  }
   if (k === 'fort' || k === 'core') {
     const v = pickVariant(k, { wod: plan.wod, style: plan.style, history: plan.history, chosen: (plan[k] || []).filter(x => x !== skip), skip, date: plan.date });
     return v ? toItem(v, plan.rounds[k]) : null;
@@ -78,13 +85,13 @@ export function estimateWodMinutes(text) {
   return t ? +(t[1] || t[2]) : 15;
 }
 
-export function generate({ wodText, total = 60, wodMin, specific = 'auto', style = 'auto', date = todayISO(), workouts = [], index }) {
+export function generate({ wodText, total = 60, wodMin, specific = 'auto', style = 'auto', date = todayISO(), workouts = [], library = [], index }) {
   const wod = wodText.split('\n').map(s => s.trim()).filter(Boolean);
   if (!wod.length) return null;
   const matched = Object.values(P).filter(p => wod.some(l => p.k.test(l)));
   const tech = matched.some(p => p.tech) || (matched.includes(P.pull) && HARD.test(wod.join(' ')));
-  const need = (specific === 'si' || (specific === 'auto' && tech)) && matched.length > 0;
-  const plan = { wod, matched, total: +total || 60, wodMin: +wodMin || estimateWodMinutes(wod.join(' ')), rounds: {}, esp: null, style, date, history: variantHistory(workouts) };
+  const need = (specific === 'si' && (matched.length > 0 || library.length > 0)) || (specific === 'auto' && ((tech && matched.length > 0) || (library.length > 0 && analyze(wod).tech)));
+  const plan = { wod, matched, total: +total || 60, wodMin: +wodMin || estimateWodMinutes(wod.join(' ')), rounds: {}, esp: null, style, date, history: variantHistory(workouts), library };
 
   build(plan, 'est', 0, index);
   const prep = Math.max(6, plan.total - 10 - minutes(plan, 'est') - plan.wodMin);

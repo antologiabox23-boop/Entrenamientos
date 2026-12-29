@@ -1,0 +1,108 @@
+// Motor de selección: WOD -> necesidades -> ejercicios de la biblioteca (según sus fichas).
+import { canonicalOf, norm } from './match.js';
+import { daysBetween } from './dates.js';
+import { variantOf, autoStyle } from './variants.js';
+import { GEN, P } from './generatorData.js';
+
+const has = (list, v) => list.includes(v);
+const soft = c => c.use === 'Movilidad' || c.use === 'Estiramiento';
+const SHOULDER = ['Hombros', 'Trapecio y espalda alta', 'Manguito rotador', 'Serrato anterior'];
+
+export const NEEDS = {
+  tobillo: ['Movilidad de tobillo', (c, n) => soft(c) && (/ankle|tobillo/.test(n) || c.primary === 'Pantorrillas y tibial')],
+  cadera: ['Movilidad de cadera', (c, n) => soft(c) && c.region !== 'Tren superior' && (has(['Rotadores y flexores de cadera', 'Aductores', 'Glúteos'], c.primary) || /hip|cadera|90 90|cossack|frog|world|knee drop|baby|leg swing/.test(n))],
+  hombro: ['Movilidad de hombro', (c, n) => soft(c) && (has(['Hombros', 'Manguito rotador'], c.primary) || /pass through|dislocac|shoulder|hombro/.test(n))],
+  muneca: ['Movilidad de muñeca', (c, n) => soft(c) && /wrist|muneca/.test(n)],
+  toracica: ['Movilidad torácica', (c, n) => /toracic|thoracic|open book|sky reach|cat cow/.test(n)],
+  overhead: ['Estabilidad overhead', (c, n) => !soft(c) && (/overhead/.test(n) || (has(SHOULDER, c.primary) && has(['Estabilidad', 'Control'], c.objective)))],
+  recepcion: ['Control de la recepción', (c, n) => !soft(c) && (/tempo|jump land|jump to split|split stance|balance|wall squat|drop lunge/.test(n) || (c.pattern === 'Sentadilla' && has(['Control', 'Técnica'], c.objective)))],
+  especifica: ['Activación específica', (c, n, lifts) => has(['Activación específica', 'Activación'], c.use) && c.transfer.some(t => lifts.has(t))],
+  posterior: ['Fortalecimiento de cadena posterior', c => c.use === 'Fortalecimiento' && has(['Glúteos', 'Isquiotibiales', 'Zona lumbar'], c.primary)],
+  traccion: ['Fortalecimiento de tracción', c => c.use === 'Fortalecimiento' && /^Tracción/.test(c.pattern)],
+  empuje: ['Fortalecimiento de empuje', c => c.use === 'Fortalecimiento' && /^Empuje|Control escapular/.test(c.pattern)],
+  pierna: ['Fortalecimiento de pierna', c => c.use === 'Fortalecimiento' && c.region === 'Tren inferior' && has(['Cuádriceps', 'Glúteos', 'Aductores'], c.primary)],
+  agarre: ['Agarre', (c, n) => !soft(c) && (c.primary === 'Antebrazo y agarre' || c.secondary.includes('Antebrazo y agarre') || /hang/.test(n))],
+  antiextension: ['Core anti-extensión', c => c.pattern === 'Core anti-extensión'],
+  flexion: ['Core en flexión', c => c.pattern === 'Core flexión'],
+  reactivo: ['Trabajo reactivo de tobillo', (c, n) => !soft(c) && /pogo|skipping|jumping jack|jump land/.test(n)]
+};
+
+export const MOVES = [
+  { label: 'Snatch', re: /snatch|arranque/i, lifts: ['Snatch', 'Overhead Squat'], needs: ['tobillo', 'cadera', 'hombro', 'overhead', 'recepcion', 'especifica', 'posterior'], tech: true },
+  { label: 'Overhead squat', re: /overhead squat|\bohs\b|sentadilla overhead/i, lifts: ['Overhead Squat', 'Snatch'], needs: ['tobillo', 'cadera', 'hombro', 'overhead', 'recepcion', 'especifica'], tech: true },
+  { label: 'Clean', re: /clean|cargada/i, lifts: ['Clean', 'Front Squat'], needs: ['tobillo', 'cadera', 'muneca', 'recepcion', 'especifica', 'posterior'], tech: true },
+  { label: 'Jerk / Press', re: /jerk|envi[oó]n|push press|shoulder press|strict press|overhead press|\bpress\b/i, lifts: ['Jerk / Press'], needs: ['hombro', 'toracica', 'overhead', 'especifica', 'empuje', 'antiextension'], tech: true },
+  { label: 'Thruster / Wall ball', re: /thruster|wall ?ball/i, lifts: ['Thruster', 'Wall Ball', 'Front Squat'], needs: ['tobillo', 'cadera', 'hombro', 'especifica', 'pierna'] },
+  { label: 'Sentadilla y zancadas', re: /squat|sentadilla|lunge|zancada|pistol|step|box jump/i, lifts: ['Back Squat', 'Front Squat', 'Air Squat', 'Pistol', 'Box Jump'], needs: ['tobillo', 'cadera', 'especifica', 'pierna'] },
+  { label: 'Peso muerto / Swing', re: /dead ?lift|peso muerto|swing/i, lifts: ['Deadlift', 'Kettlebell Swing'], needs: ['cadera', 'especifica', 'posterior', 'antiextension'] },
+  { label: 'Tracciones', re: /pull ?-?up|dominada|chest to bar|c2b|muscle ?-?up|rope climb/i, lifts: ['Pull-up', 'Muscle-up', 'Rope Climb'], needs: ['hombro', 'especifica', 'traccion', 'agarre'], tech: true },
+  { label: 'Toes to bar', re: /toes|t2b|knees? to elbow/i, lifts: ['Toes to Bar'], needs: ['hombro', 'especifica', 'flexion', 'agarre'], tech: true },
+  { label: 'Push-ups / Burpees', re: /push ?-?ups?\b|burpee|\bdips?\b/i, lifts: ['Push-up', 'Burpee'], needs: ['muneca', 'especifica', 'antiextension'] },
+  { label: 'Parada de manos', re: /hspu|handstand|wall walk/i, lifts: ['HSPU / Handstand'], needs: ['hombro', 'muneca', 'overhead', 'especifica', 'antiextension'], tech: true },
+  { label: 'Carrera / Remo', re: /\brun\b|carrera|(?<!ring )(?<!gorilla )\brow\b|remo|bike|\bski\b/i, lifts: ['Carrera / Remo'], needs: ['tobillo', 'reactivo'] },
+  { label: 'Double under', re: /double ?under|\bdu\b|salto(s)? doble/i, lifts: ['Double Under'], needs: ['tobillo', 'reactivo'] }
+];
+
+export function analyze(wod) {
+  const moves = MOVES.filter(m => wod.some(l => m.re.test(l)));
+  return { moves, lifts: new Set(moves.flatMap(m => m.lifts)), needs: [...new Set(moves.flatMap(m => m.needs))], tech: moves.some(m => m.tech) };
+}
+
+// Candidatos: los ejercicios con ficha revisada, con la última vez que se usaron (o planificaron).
+export function candidates(library, cardOf, workouts) {
+  const last = new Map();
+  workouts.forEach(w => (w.items || []).forEach(i => { const k = canonicalOf(i.name)?.key; if (k && (!last.has(k) || w.date > last.get(k))) last.set(k, w.date); }));
+  return library.flatMap(e => { const card = cardOf(e); return card ? [{ key: e.key, name: e.name, card, last: last.get(e.key) || '' }] : []; });
+}
+
+const FITS = {
+  act: c => c.use === 'Activación',
+  mov: c => c.use === 'Movilidad',
+  esp: (c, lifts) => c.use === 'Activación específica' || (c.use === 'Activación' && c.transfer.some(t => lifts.has(t))),
+  fort: c => c.use === 'Fortalecimiento' && c.region !== 'Core',
+  core: c => c.use === 'Core' || (c.use === 'Fortalecimiento' && c.region === 'Core' && c.primary === 'Abdomen y oblicuos'),
+  est: c => c.use === 'Estiramiento'
+};
+
+const BASE = [...GEN.act, ...GEN.mov, ...GEN.est, ...GEN.core, ...Object.values(P).flatMap(p => [...(p.mov || []), ...(p.fort || []), ...(p.esp || []), ...(p.est || [])])];
+export function dose(name, card) {
+  if (card.use === 'Estiramiento') return /lado|pigeon|cuadricep|samson/i.test(name) ? '30 segundos por lado' : '30 segundos';
+  const known = variantOf(name)?.reps || BASE.find(x => norm(x[0]) === norm(name))?.[2];
+  if (known) return known;
+  const n = norm(name);
+  if (/hold|plank|plancha|hang|\bsit$|isometric|rack/.test(n)) return '20 segundos';
+  if (/run|caminata|marcha|skipping|jumping|pogo|mountain|crawl|walk|desplazamiento/.test(n)) return '30 segundos';
+  if (card.pattern === 'Zancada o unilateral' || /90 90|cossack|leg swing|world|open book|cars|toracica/.test(n)) return '6 por lado';
+  return card.use === 'Movilidad' ? '8' : '10';
+}
+
+const covered = (need, x, lifts) => NEEDS[need][1](x.card, norm(x.name) + ' ', lifts);
+
+// Elige el ejercicio que más necesidades nuevas cubre, transfiere al WOD y lleva más sin usarse.
+export function choose(section, { list, wod, style, chosen, inSection, skip, date }) {
+  const { lifts, needs } = analyze(wod);
+  const used = new Set([...chosen, skip].filter(Boolean).map(x => canonicalOf(x.desc)?.key));
+  const picked = list.filter(x => used.has(x.key));
+  const open = needs.filter(n => !picked.some(x => covered(n, x, lifts)));
+  const muscles = new Set(list.filter(x => inSection.some(r => canonicalOf(r.desc)?.key === x.key)).map(x => x.card.primary));
+  const wanted = style === 'auto' || !style ? autoStyle(wod.join('\n')) : style;
+  const score = x => {
+    const c = x.card, v = (section === 'fort' || section === 'core') && variantOf(x.name);
+    return open.filter(n => covered(n, x, lifts)).length * 12
+      + Math.min(2, c.transfer.filter(t => lifts.has(t)).length) * 3
+      + (x.last ? Math.min(Math.abs(daysBetween(x.last, date)), 45) : 45) / 7
+      - (c.demand === 'Alta' ? 5 : 0)
+      - (muscles.has(c.primary) ? 3 : 0)
+      - (v && wanted !== 'mixto' && v.style !== wanted ? 2 : 0)
+      + Math.random() * 2;
+  };
+  const best = list.filter(x => !used.has(x.key) && FITS[section](x.card, lifts)).map(x => [score(x), x]).sort((a, b) => b[0] - a[0])[0];
+  return best ? [best[1].name, 1, dose(best[1].name, best[1].card)] : null;
+}
+
+// Relación entre el WOD y lo elegido: qué ejercicio cubre cada necesidad.
+export function coverage(wod, rows, list) {
+  const { moves, needs, lifts } = analyze(wod);
+  const items = rows.map(r => list.find(x => x.key === canonicalOf(r.desc)?.key)).filter(Boolean);
+  return { moves: moves.map(m => m.label), needs: needs.map(n => ({ id: n, label: NEEDS[n][0], by: items.filter(x => covered(n, x, lifts)).map(x => x.name) })) };
+}

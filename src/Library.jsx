@@ -9,7 +9,7 @@ import sql from '../supabase/fichas.sql?raw';
 const IGNORED = 'abtm_not_duplicates';
 const readIgnored = () => { try { return JSON.parse(localStorage.getItem(IGNORED)) || []; } catch { return []; } };
 
-export default function Library({ library, cards, cardsError, onCard, onMerge, onSplit, onGroup, onRename, onHide, onRemove }) {
+export default function Library({ library, cards, cardsError, onCard, onImport, onExport, onMerge, onSplit, onGroup, onRename, onHide, onRemove }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('Todos');
   const [openKey, setOpenKey] = useState(null);
@@ -41,7 +41,9 @@ export default function Library({ library, cards, cardsError, onCard, onMerge, o
   return <>
     <div className="toolbar"><div className="search"><Search size={17} /><input placeholder="Buscar ejercicio..." value={query} onChange={e => setQuery(e.target.value)} /></div>
       <select value={group} onChange={e => setGroup(e.target.value)}><option>Todos</option>{GROUPS.map(g => <option key={g}>{g}</option>)}</select>
-      <select aria-label="Filtrar fichas" value={review} onChange={e => setReview(e.target.value)}><option value="Todas">Todas las fichas</option><option>Por revisar</option><option>Revisadas</option></select></div>
+      <select aria-label="Filtrar fichas" value={review} onChange={e => setReview(e.target.value)}><option value="Todas">Todas las fichas</option><option>Por revisar</option><option>Revisadas</option></select>
+      <label className="ghost-btn file-btn">Importar fichas<input type="file" accept=".json,application/json" hidden disabled={busy || !cardsReady} onChange={ev => { const file = ev.target.files[0]; ev.target.value = ''; if (file) run(() => onImport(file)); }} /></label>
+      <button className="ghost-btn" onClick={onExport}>Exportar fichas</button></div>
 
     {!cardsReady && <section className="panel">
       <div className="panel-head"><h3>No se pueden guardar las fichas todavía</h3></div>
