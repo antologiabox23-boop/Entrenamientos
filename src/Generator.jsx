@@ -2,20 +2,21 @@ import React, { useState } from 'react';
 import { Plus, RefreshCw, X, Wand2, Save, CalendarDays, FileDown } from 'lucide-react';
 import { generate, pick, setRounds, minutes, totalMinutes, GSEC } from './lib/training/generator.js';
 import { lastUsed } from './lib/training/tracking.js';
+import { coverage } from './lib/training/engine.js';
 import { canonicalOf } from './lib/training/match.js';
 import { todayISO, fmtDate } from './lib/training/dates.js';
 import { downloadWorkoutPDF } from './lib/training/pdf.js';
 
 const CATEGORY = { act: 'Activación general', mov: 'Movilidad', fort: 'Fortalecimiento', core: 'Core', esp: 'Activación específica', est: 'Estiramiento' };
 
-export default function Generator({ workouts, index, exercises, onSave, notify }) {
-  const [form, setForm] = useState({ wodText: '', title: '', date: todayISO(), total: 60, wodMin: '', specific: 'auto', style: 'auto' });
+export default function Generator({ workouts, library, index, exercises, onSave, notify }) {
+  const [form, setForm] = useState({ wodText: '', title: '', date: todayISO(), total: 60, wodMin: '', specific: 'auto', style: 'auto', source: 'lib' });
   const [plan, setPlan] = useState(null);
   const [saving, setSaving] = useState(false);
   const set = k => e => setForm({ ...form, [k]: e.target.value });
 
   const run = () => {
-    const p = generate({ ...form, workouts, index });
+    const p = generate({ ...form, workouts, index, library: form.source === 'lib' ? library : [] });
     if (!p) return notify('Escribe al menos un movimiento del WOD');
     setPlan(p);
   };
@@ -53,6 +54,7 @@ export default function Generator({ workouts, index, exercises, onSave, notify }
   };
   const pdf = () => downloadWorkoutPDF(toWorkout(true)).catch(e => notify('No se pudo generar el PDF: ' + e.message));
 
+  const link = plan?.library?.length ? coverage(plan.wod, ['act', 'mov', 'fort', 'core', 'esp', 'est'].flatMap(k => plan[k] || []), library) : null;
   const total = plan ? Math.round(totalMinutes(plan)) : 0;
   const diff = plan ? total - plan.total : 0;
 
@@ -68,11 +70,19 @@ export default function Generator({ workouts, index, exercises, onSave, notify }
         <label className="field"><span>WOD estimado (min)</span><input type="number" value={form.wodMin} onChange={set('wodMin')} placeholder="auto" /></label>
         <label className="field"><span>Activación específica</span><select value={form.specific} onChange={set('specific')}><option value="auto">Automática</option><option value="si">Sí, incluir</option><option value="no">No incluir</option></select></label>
         <label className="field"><span>Core y fortalecimiento</span><select value={form.style} onChange={set('style')}><option value="auto">Según el WOD</option><option value="iso">Sostenido o controlado</option><option value="din">Dinámico</option><option value="mixto">Mixto</option></select></label>
+        <label className="field"><span>Ejercicios</span><select value={form.source} onChange={set('source')}><option value="lib">Mi biblioteca ({library.length} con ficha)</option><option value="base">Lista base</option></select></label>
       </div>
       <button className="primary-btn" onClick={run}><Wand2 size={16} /> Generar sesión</button>
     </section>
 
     {plan && <>
+      {link && <section className="panel">
+        <div className="panel-head"><h3>Qué pide este WOD</h3></div>
+        {link.moves.length ? <>
+          <p className="subtle">{link.moves.join(' · ')}</p>
+          <ul className="needs">{link.needs.map(n => <li key={n.id} className={n.by.length ? '' : 'open'}><b>{n.label}</b><span>{n.by.length ? n.by.join(', ') : 'Sin cubrir'}</span></li>)}</ul>
+        </> : <p className="subtle">No reconocí movimientos en el WOD; la selección se hizo por variedad.</p>}
+      </section>}
       <section className="panel">
         <div className="panel-head"><h3>Duración: {total} min de {plan.total}</h3>
           <span className={'badge ' + (Math.abs(diff) <= 3 ? 'ok' : 'warn')}>{Math.abs(diff) <= 3 ? 'Cuadra' : diff > 0 ? `Sobran ${diff} min` : `Faltan ${-diff} min`}</span></div>

@@ -3,13 +3,13 @@ import { LIB, tipoOf } from './library.js';
 import { norm, baseOf } from './match.js';
 
 export const USES = ['Movilidad', 'Activación', 'Fortalecimiento', 'Core', 'Activación específica', 'Principales', 'Estiramiento'];
-export const PATTERNS = ['Sentadilla', 'Bisagra', 'Zancada o unilateral', 'Empuje horizontal', 'Empuje vertical', 'Tracción horizontal', 'Tracción vertical', 'Levantamiento olímpico', 'Core anti-extensión', 'Core anti-rotación', 'Core flexión', 'Core rotación', 'Locomoción', 'Movilidad articular'];
+export const PATTERNS = ['Sentadilla', 'Bisagra', 'Zancada o unilateral', 'Empuje horizontal', 'Empuje vertical', 'Tracción horizontal', 'Tracción vertical', 'Levantamiento olímpico', 'Core anti-extensión', 'Core anti-rotación', 'Core flexión', 'Core rotación', 'Locomoción', 'Movilidad articular', 'Control escapular', 'Abducción de cadera', 'Flexión plantar de tobillo', 'Salto reactivo', 'Extensión de columna', 'Posición de rack', 'Rotación de hombro'];
 export const REGIONS = ['Tren inferior', 'Tren superior', 'Core', 'Cuerpo completo'];
-export const MUSCLES = ['Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Aductores', 'Rotadores y flexores de cadera', 'Pantorrillas y tibial', 'Dorsales', 'Trapecio y espalda alta', 'Zona lumbar', 'Pecho', 'Hombros', 'Bíceps', 'Tríceps', 'Antebrazo y agarre', 'Abdomen y oblicuos'];
+export const MUSCLES = ['Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Aductores', 'Rotadores y flexores de cadera', 'Pantorrillas y tibial', 'Dorsales', 'Trapecio y espalda alta', 'Zona lumbar', 'Pecho', 'Hombros', 'Bíceps', 'Tríceps', 'Antebrazo y agarre', 'Abdomen y oblicuos', 'Manguito rotador', 'Serrato anterior'];
 export const OBJECTIVES = ['Movilidad', 'Control', 'Estabilidad', 'Fuerza', 'Potencia', 'Técnica', 'Resistencia'];
 export const DEMANDS = ['Baja', 'Media', 'Alta'];
 // Solo se guardan los levantamientos o gestos con transferencia alta.
-export const LIFTS = ['Snatch', 'Overhead Squat', 'Clean', 'Front Squat', 'Back Squat', 'Jerk / Press', 'Deadlift', 'Thruster', 'Wall Ball', 'Pistol', 'Pull-up', 'Muscle-up', 'HSPU / Handstand', 'Toes to Bar', 'Double Under', 'Carrera / Remo'];
+export const LIFTS = ['Snatch', 'Overhead Squat', 'Clean', 'Front Squat', 'Back Squat', 'Jerk / Press', 'Deadlift', 'Thruster', 'Wall Ball', 'Pistol', 'Pull-up', 'Muscle-up', 'HSPU / Handstand', 'Toes to Bar', 'Double Under', 'Carrera / Remo', 'Kettlebell Swing', 'Box Jump', 'Air Squat', 'Push-up', 'Burpee', 'Rope Climb'];
 
 const CU = 'Cuádriceps', IS = 'Isquiotibiales', GL = 'Glúteos', AD = 'Aductores', CA = 'Rotadores y flexores de cadera', PA = 'Pantorrillas y tibial', DO = 'Dorsales', TR = 'Trapecio y espalda alta', LU = 'Zona lumbar', PE = 'Pecho', HO = 'Hombros', BI = 'Bíceps', TC = 'Tríceps', AG = 'Antebrazo y agarre', AB = 'Abdomen y oblicuos';
 const INF = 'Tren inferior', SUP = 'Tren superior', MID = 'Core', ALL = 'Cuerpo completo';

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { USES, PATTERNS, REGIONS, MUSCLES, OBJECTIVES, DEMANDS, LIFTS } from './lib/training/cards.js';
 
-export default function ExerciseCard({ initial, busy, canSave, onSave, onCancel }) {
+export default function ExerciseCard({ initial, busy, canSave, error, onSave, onCancel }) {
   const [card, setCard] = useState(initial);
   const set = key => ev => setCard({ ...card, [key]: ev.target.value });
   const flip = (key, value) => setCard({ ...card, [key]: card[key].includes(value) ? card[key].filter(x => x !== value) : [...card[key], value] });
@@ -18,7 +18,9 @@ export default function ExerciseCard({ initial, busy, canSave, onSave, onCancel 
     {select('Objetivo', 'objective', OBJECTIVES)}
     {select('Exigencia', 'demand', DEMANDS)}
     {chips('Transferencia alta a', 'transfer', LIFTS)}
-    <button className="primary-btn" disabled={busy || !canSave || !card.use} onClick={() => onSave(card)}>Guardar ficha</button>
+    {card.note && <p className="subtle">Nota: {card.note}</p>}
+    <button className="primary-btn" disabled={busy || !canSave || !card.use} onClick={() => onSave(card)}>{busy ? 'Guardando…' : 'Guardar ficha'}</button>
+    {!canSave && <span className="subtle">No se puede guardar: {error}. Revisa el aviso al inicio de la Biblioteca.</span>}
     <button className="text-btn" onClick={onCancel}>Cancelar</button>
   </div>;
 }

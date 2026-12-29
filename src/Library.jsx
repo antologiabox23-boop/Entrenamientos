@@ -9,7 +9,7 @@ import sql from '../supabase/fichas.sql?raw';
 const IGNORED = 'abtm_not_duplicates';
 const readIgnored = () => { try { return JSON.parse(localStorage.getItem(IGNORED)) || []; } catch { return []; } };
 
-export default function Library({ library, cards, cardsReady, onCard, onMerge, onSplit, onGroup, onRename, onHide, onRemove }) {
+export default function Library({ library, cards, cardsError, onCard, onImport, onExport, onMerge, onSplit, onGroup, onRename, onHide, onRemove }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('Todos');
   const [openKey, setOpenKey] = useState(null);
@@ -25,6 +25,7 @@ export default function Library({ library, cards, cardsReady, onCard, onMerge, o
   const [ignored, setIgnored] = useState(readIgnored);
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState('Todas');
+  const cardsReady = !cardsError;
 
   const run = async action => { setBusy(true); try { await action(); } finally { setBusy(false); } };
   const ignore = (a, b) => {
@@ -40,10 +41,13 @@ export default function Library({ library, cards, cardsReady, onCard, onMerge, o
   return <>
     <div className="toolbar"><div className="search"><Search size={17} /><input placeholder="Buscar ejercicio..." value={query} onChange={e => setQuery(e.target.value)} /></div>
       <select value={group} onChange={e => setGroup(e.target.value)}><option>Todos</option>{GROUPS.map(g => <option key={g}>{g}</option>)}</select>
-      <select aria-label="Filtrar fichas" value={review} onChange={e => setReview(e.target.value)}><option value="Todas">Todas las fichas</option><option>Por revisar</option><option>Revisadas</option></select></div>
+      <select aria-label="Filtrar fichas" value={review} onChange={e => setReview(e.target.value)}><option value="Todas">Todas las fichas</option><option>Por revisar</option><option>Revisadas</option></select>
+      <label className="ghost-btn file-btn">Importar fichas<input type="file" accept=".json,application/json" hidden disabled={busy || !cardsReady} onChange={ev => { const file = ev.target.files[0]; ev.target.value = ''; if (file) run(() => onImport(file)); }} /></label>
+      <button className="ghost-btn" onClick={onExport}>Exportar fichas</button></div>
 
     {!cardsReady && <section className="panel">
-      <div className="panel-head"><h3>Falta crear la tabla de fichas</h3></div>
+      <div className="panel-head"><h3>No se pueden guardar las fichas todavía</h3></div>
+      <p className="subtle">Supabase respondió: {cardsError}</p>
       <p className="subtle">Pega esto en Supabase &gt; SQL Editor, ejecútalo y recarga la página. Mientras tanto puedes ver las propuestas, pero no guardarlas.</p>
       <pre className="sql">{sql}</pre>
       <button className="ghost-btn" onClick={() => navigator.clipboard?.writeText(sql)}>Copiar instrucción</button>
@@ -73,7 +77,7 @@ export default function Library({ library, cards, cardsReady, onCard, onMerge, o
           <button className="ghost-btn" aria-label={'Ficha de ' + e.name} onClick={() => toggle(e, 'card')}>{saved ? 'Ver o editar' : 'Revisar'}</button>
           {!saved && cardsReady && card.pattern && card.primary && <button className="ghost-btn" aria-label={'Aprobar ficha de ' + e.name} disabled={busy} onClick={() => run(() => onCard(e, card))}>Está bien</button>}
         </div>
-        {openKey === e.key && mode === 'card' && <ExerciseCard initial={card} busy={busy} canSave={cardsReady} onCancel={() => setOpenKey(null)} onSave={next => run(async () => { if (await onCard(e, next)) setOpenKey(null); })} />}
+        {openKey === e.key && mode === 'card' && <ExerciseCard initial={card} busy={busy} canSave={cardsReady} error={cardsError} onCancel={() => setOpenKey(null)} onSave={next => run(async () => { if (await onCard(e, next)) setOpenKey(null); })} />}
         {openKey === e.key && mode === 'delete' && <div className="card-options">
           {e.items > 0 ? <>
             <button className="ghost-btn" disabled={busy} onClick={() => run(async () => { await onHide(e); setOpenKey(null); })}>Quitar de la biblioteca</button>

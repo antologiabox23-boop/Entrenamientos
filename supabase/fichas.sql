@@ -8,6 +8,9 @@ create table if not exists public.exercise_cards (
   primary key (user_id, key)
 );
 
+-- Permiso para que la app (usuarios con sesión) pueda usar la tabla.
+grant select, insert, update, delete on public.exercise_cards to authenticated;
+
 alter table public.exercise_cards enable row level security;
 
 drop policy if exists "cada usuario sus fichas" on public.exercise_cards;
