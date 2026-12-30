@@ -18,6 +18,7 @@ export default function ExerciseCard({ initial, busy, canSave, error, onSave, on
     {select('Objetivo', 'objective', OBJECTIVES)}
     {select('Exigencia', 'demand', DEMANDS)}
     {chips('Transferencia alta a', 'transfer', LIFTS)}
+    {card.family && <p className="subtle">Familia: {card.master || card.family}{card.variants?.length > 0 && <><br />Variantes: {card.variants.map(v => v.nombre || v.implemento).join(', ')}</>}{card.sequence?.length > 0 && <><br />Secuencia: {card.sequence.join(' → ')}</>}</p>}
     {card.note && <p className="subtle">Nota: {card.note}</p>}
     <button className="primary-btn" disabled={busy || !canSave || !card.use} onClick={() => onSave(card)}>{busy ? 'Guardando…' : 'Guardar ficha'}</button>
     {!canSave && <span className="subtle">No se puede guardar: {error}. Revisa el aviso al inicio de la Biblioteca.</span>}

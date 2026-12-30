@@ -63,18 +63,19 @@ export function variantHistory(workouts) {
   return { names, families };
 }
 
-export function pickVariant(section, { wod, style, history, chosen, skip, date = todayISO() }) {
+export function pickVariant(section, { wod, style, history, chosen, skip, date = todayISO(), seen = [] }) {
   const text = wod.join('\n');
   const taxed = new Set(TAXED.filter(([, re]) => re.test(text)).map(([f]) => f));
   const picked = chosen.map(x => variantOf(x.desc)).filter(Boolean);
   const current = skip && variantOf(skip.desc);
+  const shown = new Set(seen.map(n => variantOf(n)?.name));
   const wanted = style === 'auto' ? autoStyle(text) : style;
   // En mixto, el segundo ejercicio toma el estilo contrario al primero.
   const first = picked.find(v => v.section === section);
   const want = wanted !== 'mixto' ? wanted : first ? (first.style === 'iso' ? 'din' : 'iso') : null;
   const days = d => d ? Math.min(Math.abs(daysBetween(d, date)), 60) : 60;
-  const best = ALL.filter(v => v.section === section && v.name !== current?.name && !picked.some(p => p.family === v.family))
-    .map(v => ({ v, score: days(history.names.get(v.name)) + days(history.families.get(v.family)) / 2 - (taxed.has(v.family) ? 100 : 0) - (want && v.style !== want ? 200 : 0) + Math.random() * 8 }))
+  const best = ALL.filter(v => v.section === section && v.name !== current?.name && !shown.has(v.name) && !picked.some(p => p.family === v.family))
+    .map(v => ({ v, score: (v.family === current?.family ? 150 : 0) + days(history.names.get(v.name)) + days(history.families.get(v.family)) / 2 - (taxed.has(v.family) ? 100 : 0) - (want && v.style !== want ? 200 : 0) + Math.random() * 8 }))
     .sort((a, b) => b.score - a.score)[0];
   return best ? [best.v.name, 1, best.v.reps] : null;
 }

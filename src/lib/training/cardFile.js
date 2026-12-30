@@ -20,6 +20,11 @@ const lifts = value => find(LIFTS, value) ? [find(LIFTS, value)] : LIFT_MAP[norm
 
 export const isCardFile = data => Array.isArray(data) && data.some(x => x && x.ejercicio);
 
+// Familia, variantes, secuencia y funciones: [nombre en la app, nombre en el archivo].
+const EXTRA = [['family', 'familia'], ['master', 'nombre_maestro'], ['aliases', 'alias'], ['variants', 'variantes'], ['sequence', 'secuencia'], ['mainFunction', 'funcion_principal'], ['otherFunctions', 'funciones_secundarias']];
+const filled = value => Array.isArray(value) ? value.length > 0 : Boolean(value);
+const copy = (source, from, to) => Object.fromEntries(EXTRA.filter(k => filled(source[k[from]])).map(k => [k[to], source[k[from]]]));
+
 export function fromFile(item) {
   const [primary = '', ...extra] = muscles(item.musculo_principal);
   const pattern = find(PATTERNS, item.patron) || PATTERN_MAP[norm(item.patron)] || '';
@@ -34,7 +39,8 @@ export function fromFile(item) {
     demand: find(DEMANDS, item.exigencia),
     transfer: unique((item.transferencia_alta_a || []).flatMap(lifts)),
     capacities: item.capacidades || [],
-    note: item.revision?.observacion || ''
+    note: item.revision?.observacion || '',
+    ...copy(item, 1, 0)
   };
 }
 
@@ -56,6 +62,7 @@ export const toFile = (library, cardOf) => library.map((e, n) => {
     id: n + 1, ejercicio: e.name, uso_sugerido: card.use, patron: card.pattern, accion_articular: card.joint || '', region: card.region,
     musculo_principal: card.primary, musculos_secundarios: card.secondary, objetivo: card.objective, exigencia: card.demand,
     transferencia_alta_a: card.transfer, capacidades: card.capacities || [],
-    revision: { estado: reviewed ? 'Revisada' : 'Propuesta de la app', ...(card.note && { observacion: card.note }) }
+    revision: { estado: reviewed ? 'Revisada' : 'Propuesta de la app', ...(card.note && { observacion: card.note }) },
+    ...copy(card, 0, 1)
   };
 });

@@ -78,11 +78,26 @@ export function dose(name, card) {
 
 const covered = (need, x, lifts) => NEEDS[need][1](x.card, norm(x.name) + ' ', lifts);
 
+export function familiesOf(list, rows) {
+  const keys = new Set(rows.map(r => canonicalOf(r.desc)?.key));
+  return new Set(list.filter(x => keys.has(x.key) && x.card.family).map(x => x.card.family));
+}
+
 // Elige el ejercicio que más necesidades nuevas cubre, transfiere al WOD y lleva más sin usarse.
-export function choose(section, { list, wod, style, chosen, inSection, skip, date }) {
+export function choose(section, { list, wod, style, chosen, inSection, skip, date, seen = [] }) {
   const { lifts, needs } = analyze(wod);
+  // Al cambiar un ejercicio se busca otro con el mismo enfoque y que no haya salido antes en ese renglón.
+  const shown = new Set(seen.map(n => canonicalOf(n)?.key));
+  const current = skip && list.find(x => x.key === canonicalOf(skip.desc)?.key);
+  const focus = current ? needs.filter(n => covered(n, current, lifts)) : [];
+  const alike = x => !current ? 0
+    : (x.card.pattern && x.card.pattern === current.card.pattern ? 8 : 0)
+    + (x.card.primary && x.card.primary === current.card.primary ? 8 : 0)
+    + focus.filter(n => covered(n, x, lifts)).length * 6;
   const used = new Set([...chosen, skip].filter(Boolean).map(x => canonicalOf(x.desc)?.key));
   const picked = list.filter(x => used.has(x.key));
+  // En una clase no entran dos ejercicios de la misma familia.
+  const taken = familiesOf(list, chosen.filter(x => x !== skip));
   const open = needs.filter(n => !picked.some(x => covered(n, x, lifts)));
   const muscles = new Set(list.filter(x => inSection.some(r => canonicalOf(r.desc)?.key === x.key)).map(x => x.card.primary));
   const wanted = style === 'auto' || !style ? autoStyle(wod.join('\n')) : style;
@@ -94,9 +109,10 @@ export function choose(section, { list, wod, style, chosen, inSection, skip, dat
       - (c.demand === 'Alta' ? 5 : 0)
       - (muscles.has(c.primary) ? 3 : 0)
       - (v && wanted !== 'mixto' && v.style !== wanted ? 2 : 0)
+      + alike(x)
       + Math.random() * 2;
   };
-  const best = list.filter(x => !used.has(x.key) && FITS[section](x.card, lifts)).map(x => [score(x), x]).sort((a, b) => b[0] - a[0])[0];
+  const best = list.filter(x => !used.has(x.key) && !shown.has(x.key) && !taken.has(x.card.family) && FITS[section](x.card, lifts)).map(x => [score(x), x]).sort((a, b) => b[0] - a[0])[0];
   return best ? [best[1].name, 1, dose(best[1].name, best[1].card)] : null;
 }
 

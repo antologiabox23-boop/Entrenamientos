@@ -3,7 +3,7 @@ import { GEN, P, CNT, GSEC } from './generatorData.js';
 import { canonicalOf, norm } from './match.js';
 import { daysBetween, todayISO } from './dates.js';
 import { pickVariant, variantHistory } from './variants.js';
-import { choose, analyze } from './engine.js';
+import { choose, analyze, familiesOf } from './engine.js';
 
 export { GSEC };
 const HARD = /muscle|toes|t2b|c2b|chest to bar|kip/i;
@@ -36,23 +36,35 @@ function pool(plan, k) {
 }
 
 // Prioriza lo que lleva más tiempo sin usarse, con un poco de azar entre empates.
-export function pick(plan, k, index, skip, today = todayISO()) {
+export function pick(plan, k, index, skip, today = todayISO(), seen = []) {
+  // Primero algo que aún no haya salido (biblioteca y luego lista base); si no queda, vuelve a empezar.
+  return search(plan, k, index, skip, today, seen) || (seen.length ? search(plan, k, index, skip, today, []) : null);
+}
+
+function search(plan, k, index, skip, today, seen) {
   // Primero la biblioteca con fichas; si no hay candidatos, la lista base.
   if (plan.library?.length) {
     const chosen = KEYS.flatMap(s => plan[s] || []).filter(x => x !== skip && x.desc);
-    const v = choose(k, { list: plan.library, wod: plan.wod, style: plan.style, chosen, inSection: (plan[k] || []).filter(x => x !== skip), skip, date: plan.date });
+    const options = { list: plan.library, wod: plan.wod, style: plan.style, chosen, inSection: (plan[k] || []).filter(x => x !== skip), skip, date: plan.date };
+    const v = choose(k, { ...options, seen });
     if (v) return toItem(v, plan.rounds[k]);
   }
   if (k === 'fort' || k === 'core') {
-    const v = pickVariant(k, { wod: plan.wod, style: plan.style, history: plan.history, chosen: (plan[k] || []).filter(x => x !== skip), skip, date: plan.date });
+    const options = { wod: plan.wod, style: plan.style, history: plan.history, chosen: (plan[k] || []).filter(x => x !== skip), skip, date: plan.date };
+    const v = pickVariant(k, { ...options, seen });
     return v ? toItem(v, plan.rounds[k]) : null;
   }
   const used = KEYS.flatMap(s => plan[s] || []).filter(x => x !== skip && x.desc).map(x => norm(x.desc));
-  const seen = new Set();
+  // La lista base tampoco repite una familia que ya está en la clase.
+  const library = plan.library || [];
+  const taken = familiesOf(library, KEYS.flatMap(s => plan[s] || []).filter(x => x !== skip && x.desc));
+  const sameFamily = name => taken.has(library.find(e => e.key === canonicalOf(name)?.key)?.card.family);
+  const unique = new Set();
   const candidates = pool(plan, k).filter(x => {
     const n = norm(x[0]);
-    if (seen.has(n)) return false;
-    seen.add(n);
+    if (unique.has(n)) return false;
+    unique.add(n);
+    if (sameFamily(x[0])) return false;
     return !(skip && norm(skip.desc) === n) && !used.some(u => u.startsWith(n) || n.startsWith(u));
   }).map(x => {
     const c = canonicalOf(x[0]);
@@ -60,7 +72,9 @@ export function pick(plan, k, index, skip, today = todayISO()) {
     const days = o ? daysBetween(o.last, today) : 9999;
     return [-days + Math.random() * 3, x];
   }).sort((a, b) => a[0] - b[0]);
-  return candidates.length ? toItem(candidates[0][1], plan.rounds[k]) : null;
+  const shown = new Set(seen.map(norm));
+  const next = candidates.find(c => !shown.has(norm(c[1][0])));
+  return next ? toItem(next[1], plan.rounds[k]) : null;
 }
 
 export function setRounds(plan, k, r) {
