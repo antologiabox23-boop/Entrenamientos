@@ -3,11 +3,13 @@ import { ChevronDown, ChevronRight, CheckCircle2, FileDown, Pencil, Plus, Save, 
 import { isPlanned } from './lib/training/tracking.js';
 import { canonicalOf } from './lib/training/match.js';
 import { fmtDate } from './lib/training/dates.js';
+import NameInput from './NameInput.jsx';
+import Stepper from './Stepper.jsx';
 
 // Agrupa los ejercicios por sección, en el orden en que aparecen.
 const sections = items => [...new Set(items.map(i => i.category))].map(category => ({ category, items: items.filter(i => i.category === category) }));
 
-export default function Workouts({ workouts, categories, onUpdate, onMarkDone, onRemove, onPDF, notify }) {
+export default function Workouts({ workouts, categories, names, onUpdate, onMarkDone, onRemove, onPDF, notify }) {
   const [openId, setOpenId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -74,8 +76,8 @@ export default function Workouts({ workouts, categories, onUpdate, onMarkDone, o
           {[...new Set([...draft.items.map(i => i.category), ...categories])].map(category => <div className="gen-section" key={category}>
             <div className="gen-head"><b>{category}</b><button className="text-btn" onClick={() => addItem(category)}><Plus size={13} /> Agregar</button></div>
             {draft.items.filter(i => i.category === category).map(i => <div className="edit-row" key={i.key}>
-              <input aria-label="Ejercicio" placeholder="Ejercicio" value={i.name} onChange={e => setItem(i.key, 'name', e.target.value)} />
-              <input aria-label="Series" placeholder="Series" value={i.sets} onChange={e => setItem(i.key, 'sets', e.target.value)} />
+              <NameInput names={names} aria-label="Ejercicio" placeholder="Ejercicio" value={i.name} onChange={v => setItem(i.key, 'name', v)} />
+              <Stepper label="Rondas" value={i.sets} onChange={v => setItem(i.key, 'sets', v)} />
               <input aria-label="Repeticiones o tiempo" placeholder="Reps / tiempo" value={i.reps} onChange={e => setItem(i.key, 'reps', e.target.value)} />
               <button className="mini-icon" title="Quitar" onClick={() => removeItem(i.key)}><X size={14} /></button>
             </div>)}
