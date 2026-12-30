@@ -6,10 +6,12 @@ import { coverage } from './lib/training/engine.js';
 import { canonicalOf } from './lib/training/match.js';
 import { todayISO, fmtDate } from './lib/training/dates.js';
 import { downloadWorkoutPDF } from './lib/training/pdf.js';
+import NameInput from './NameInput.jsx';
+import Stepper from './Stepper.jsx';
 
 const CATEGORY = { act: 'Activación general', mov: 'Movilidad', fort: 'Fortalecimiento', core: 'Core', esp: 'Activación específica', est: 'Estiramiento' };
 
-export default function Generator({ workouts, library, index, exercises, onSave, notify }) {
+export default function Generator({ workouts, library, index, exercises, names, onSave, notify }) {
   const [form, setForm] = useState({ wodText: '', title: '', date: todayISO(), total: 60, wodMin: '', specific: 'auto', style: 'auto', source: 'lib' });
   const [plan, setPlan] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -62,7 +64,7 @@ export default function Generator({ workouts, library, index, exercises, onSave,
     <div className="page-actions"><div><span className="eyebrow">CLASE COMPLETA A PARTIR DEL WOD</span><h2>Generador de sesiones</h2></div></div>
     <section className="panel">
       <label className="field"><span>Movimientos del WOD (uno por línea)</span>
-        <textarea rows={5} value={form.wodText} onChange={set('wodText')} placeholder={'For time\n1600 m Run\n10 Rope climbs'} /></label>
+        <NameInput multiline names={names} rows={5} value={form.wodText} onChange={v => setForm(f => ({ ...f, wodText: v }))} placeholder={'For time\n1600 m Run\n10 Rope climbs'} /></label>
       <div className="gen-fields">
         <label className="field"><span>Título</span><input value={form.title} onChange={set('title')} /></label>
         <label className="field"><span>Fecha</span><input type="date" value={form.date} onChange={set('date')} /></label>
@@ -88,12 +90,12 @@ export default function Generator({ workouts, library, index, exercises, onSave,
           <span className={'badge ' + (Math.abs(diff) <= 3 ? 'ok' : 'warn')}>{Math.abs(diff) <= 3 ? 'Cuadra' : diff > 0 ? `Sobran ${diff} min` : `Faltan ${-diff} min`}</span></div>
         {GSEC.filter(([k]) => plan[k]).map(([k, title]) => <div className="gen-section" key={k}>
           <div className="gen-head"><b>{title}</b>
-            <label>Rondas <input type="number" min="1" max="6" value={plan.rounds[k]} onChange={e => setPlan(setRounds(plan, k, Math.max(1, +e.target.value || 1)))} /></label>
+            <div className="rounds">Rondas <Stepper label="Rondas" value={plan.rounds[k]} onChange={v => { const n = parseInt(v, 10); if (n > 0) setPlan(setRounds(plan, k, n)); }} /></div>
             <span className="subtle">≈ {Math.round(minutes(plan, k))} min</span></div>
           {plan[k].map((x, i) => {
             const u = lastUsed(x.desc, index);
             return <div className="gen-row" key={i}>
-              <input aria-label="Ejercicio" value={x.desc} onChange={e => edit(k, i, 'desc', e.target.value)} />
+              <NameInput names={names} aria-label="Ejercicio" value={x.desc} onChange={v => edit(k, i, 'desc', v)} />
               <span className={'badge ' + u.tone} title="Última vez usado">{u.label}</span>
               <input aria-label="Repeticiones o tiempo" value={x.reps} onChange={e => edit(k, i, 'reps', e.target.value)} placeholder="reps / tiempo" />
               <button className="mini-icon" title="Cambiar por otro" onClick={() => swap(k, i)}><RefreshCw size={14} /></button>
