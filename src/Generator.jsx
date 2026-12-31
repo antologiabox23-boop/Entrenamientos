@@ -25,9 +25,14 @@ export default function Generator({ workouts, library, index, exercises, names, 
   const update = (k, rows) => setPlan({ ...plan, [k]: rows });
   const edit = (k, i, field, value) => update(k, plan[k].map((x, j) => j === i ? { ...x, [field]: value } : x));
   const swap = (k, i) => {
-    const x = pick(plan, k, index, plan[k][i]);
+    const current = plan[k][i];
+    const seen = [...(current.seen || []), current.desc];
+    const x = pick(plan, k, index, current, undefined, seen);
     if (!x) return notify('No quedan más ejercicios para esta sección');
-    update(k, plan[k].map((y, j) => j === i ? x : y));
+    // Si el recorrido volvió a empezar, el historial se reinicia.
+    const key = n => canonicalOf(n)?.key;
+    const restarted = seen.some(n => key(n) === key(x.desc));
+    update(k, plan[k].map((y, j) => j === i ? { ...x, seen: restarted ? [current.desc] : seen } : y));
   };
   const add = k => {
     const x = pick(plan, k, index);
