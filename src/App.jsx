@@ -259,9 +259,10 @@ function App() {
  };
  const saveCard = async (entry,card) => {
    try {
-     await saveCardClassifications(supabase,session.user.id,[{key:entry.key,card}]);
+     // La ficha padre debe existir antes de insertar su clasificación (FK card_fkey).
      const {error}=await supabase.from('exercise_cards').upsert({user_id:session.user.id,key:entry.key,name:entry.name,card,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});
      if(error) throw error;
+     await saveCardClassifications(supabase,session.user.id,[{key:entry.key,card}]);
      setCards(c=>({...c,[entry.key]:{...card,name:entry.name}}));
      notify('Ficha guardada en la clasificación normalizada');
      return true;
@@ -269,10 +270,12 @@ function App() {
  };
  const upsertCards = async list => {
    try {
-     await saveCardClassifications(supabase,session.user.id,list);
+     if(!list.length) return true;
+     // Crear/actualizar primero los registros padre para satisfacer las claves foráneas.
      const rows=list.map(x=>({user_id:session.user.id,key:x.key,name:x.name,card:x.card,updated_at:new Date().toISOString()}));
      const {error}=await supabase.from('exercise_cards').upsert(rows,{onConflict:'user_id,key'});
      if(error) throw error;
+     await saveCardClassifications(supabase,session.user.id,list);
      setCards(c=>({...c,...Object.fromEntries(list.map(x=>[x.key,{...x.card,name:x.name}]))}));
      return true;
    } catch(error) { notify('No se pudieron guardar las fichas: '+error.message); return false; }
