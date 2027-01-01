@@ -18,6 +18,11 @@ npm install
 npm run dev
 ```
 
+## Pruebas
+```bash
+npm test
+```
+
 ## Compilar
 ```bash
 npm run build
