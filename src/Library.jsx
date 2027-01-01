@@ -9,7 +9,7 @@ import sql from '../supabase/fichas.sql?raw';
 const IGNORED = 'abtm_not_duplicates';
 const readIgnored = () => { try { return JSON.parse(localStorage.getItem(IGNORED)) || []; } catch { return []; } };
 
-export default function Library({ library, cards, cardsError, onCard, onImport, onExport, onMerge, onSplit, onGroup, onRename, onHide, onRemove }) {
+export default function Library({ catalogs, library, cards, cardsError, onCard, onImport, onExport, onMerge, onSplit, onGroup, onRename, onHide, onRemove }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('Todos');
   const [openKey, setOpenKey] = useState(null);
@@ -77,7 +77,7 @@ export default function Library({ library, cards, cardsError, onCard, onImport, 
           <button className="ghost-btn" aria-label={'Ficha de ' + e.name} onClick={() => toggle(e, 'card')}>{saved ? 'Ver o editar' : 'Revisar'}</button>
           {!saved && cardsReady && card.pattern && card.primary && <button className="ghost-btn" aria-label={'Aprobar ficha de ' + e.name} disabled={busy} onClick={() => run(() => onCard(e, card))}>Está bien</button>}
         </div>
-        {openKey === e.key && mode === 'card' && <ExerciseCard initial={card} busy={busy} canSave={cardsReady} error={cardsError} onCancel={() => setOpenKey(null)} onSave={next => run(async () => { if (await onCard(e, next)) setOpenKey(null); })} />}
+        {openKey === e.key && mode === 'card' && <ExerciseCard catalogs={catalogs} initial={card} busy={busy} canSave={cardsReady} error={cardsError} onCancel={() => setOpenKey(null)} onSave={next => run(async () => { if (await onCard(e, next)) setOpenKey(null); })} />}
         {openKey === e.key && mode === 'delete' && <div className="card-options">
           {e.items > 0 ? <>
             <button className="ghost-btn" disabled={busy} onClick={() => run(async () => { await onHide(e); setOpenKey(null); })}>Quitar de la biblioteca</button>
