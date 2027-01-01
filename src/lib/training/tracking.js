@@ -1,5 +1,7 @@
 import { canonicalOf } from './match.js';
 import { addDays, daysBetween, mondayOf, todayISO } from './dates.js';
+import { PROG } from './progressions.js';
+import { LIB } from './library.js';
 
 export const PATTERNS = ['sentadilla', 'bisagra', 'empuje', 'traccion', 'core', 'mono', 'movilidad', 'estiramiento'];
 
@@ -57,4 +59,19 @@ export function lastUsed(name, index, today = todayISO()) {
   if (d <= 0) return { label: 'hoy', tone: 'recent' };
   if (d === 1) return { label: 'ayer', tone: 'recent' };
   return { label: d + ' d', tone: d <= 7 ? 'recent' : d > 30 ? 'fresh' : '' };
+}
+
+// Principales (los que tienen progresión) que llevan más tiempo sin realizarse, por tipo.
+const MAIN_KINDS = [['gimnastic', 'Gimnástico'], ['weightlifting', 'Levantamiento'], ['resistance', 'Resistencia']];
+const BODYWEIGHT = ['air_squat', 'pistol']; // sin carga: cuentan como gimnásticos
+
+export function neglectedMain(index, today = todayISO()) {
+  return MAIN_KINDS.map(([kind, label]) => {
+    const ids = Object.keys(PROG).filter(id => (BODYWEIGHT.includes(id) ? 'gimnastic' : PROG[id].cat) === kind);
+    const done = ids.filter(id => index.get(id)?.last)
+      .map(id => ({ id, name: index.get(id).name, last: index.get(id).last, days: daysBetween(index.get(id).last, today) }))
+      .sort((a, b) => b.days - a.days);
+    const never = ids.filter(id => !index.get(id)?.last).map(id => LIB.find(e => e.id === id)?.n || id);
+    return { kind, label, list: done.slice(0, 3), never };
+  });
 }
