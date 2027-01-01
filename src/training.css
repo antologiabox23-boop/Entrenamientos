@@ -64,3 +64,10 @@ select{font:inherit}
 .gen-head .stepper input{width:48px}
 .stepper-arrows{display:flex;flex-direction:column;gap:2px}
 .stepper-arrows button{flex:1;display:flex;align-items:center;justify-content:center;width:24px;min-height:17px;padding:0;background:#222e41;color:var(--light);border:1px solid var(--line);border-radius:5px}
+
+.neglected-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-bottom:20px}
+.neglected-grid .panel{margin:0}
+.neglected h3{margin:8px 0 0}
+.neglected>b{display:block;font:700 30px Outfit;color:var(--secondary)}
+.neglected small{display:block;color:#9ca9bc}
+.neglected details{margin-top:8px;font-size:12px}
