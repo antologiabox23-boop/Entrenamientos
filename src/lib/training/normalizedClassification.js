@@ -98,8 +98,13 @@ export async function saveCardClassifications(supabase, userId, items, catalogs)
     .upsert(classRows, { onConflict: 'user_id,card_key' });
   if (classError) throw new Error(`No se pudo guardar la clasificación principal: ${classError.message}`);
 
+  // Older cards used broad region labels (e.g. "Tren inferior"). The
+  // normalized catalog is intentionally specific, so discard only these
+  // legacy aggregate labels instead of trying to insert them as body regions.
+  const legacyAggregateRegions = new Set(['Tren inferior', 'Tren superior', 'Core', 'Cuerpo completo']);
   const links = [
-    ['exercise_card_regions', 'region_id', 'regions', item => asArray(item.card.region)],
+    ['exercise_card_regions', 'region_id', 'regions', item =>
+      asArray(item.card.region).filter(value => !legacyAggregateRegions.has(value))],
     ['exercise_card_secondary_muscles', 'muscle_id', 'muscles', item => asArray(item.card.secondary)],
     ['exercise_card_transfers', 'transfer_target_id', 'transfers', item => asArray(item.card.transfer)],
   ];
