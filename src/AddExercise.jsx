@@ -6,7 +6,7 @@ import { proposeCard } from './lib/training/cards.js';
 import { buildLibrary } from './lib/training/groups.js';
 import { canonicalOf, norm } from './lib/training/match.js';
 
-export default function AddExercise({ library, canSave, error, onAdd }) {
+export default function AddExercise({ catalogs, library, canSave, error, onAdd }) {
   const [name, setName] = useState('');
   const [apart, setApart] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,6 +26,6 @@ export default function AddExercise({ library, canSave, error, onAdd }) {
     {!entry && <p className="subtle">Escribe el nombre y la app propone la ficha completa.</p>}
     {exact && <p className="subtle">Ya está en la biblioteca como “{exact.name}”. Edita su ficha arriba.</p>}
     {similar && <label className="check"><input type="checkbox" checked={apart} onChange={e => setApart(e.target.checked)} /> Se parece a “{similar.name}”. Guardar como un ejercicio aparte.</label>}
-    {entry && !exact && (!similar || apart) && <ExerciseCard key={norm(clean)} initial={proposeCard(entry)} busy={busy} canSave={canSave} error={error} onSave={save} onCancel={reset} />}
+    {entry && !exact && (!similar || apart) && <ExerciseCard catalogs={catalogs} key={norm(clean)} initial={proposeCard(entry)} busy={busy} canSave={canSave} error={error} onSave={save} onCancel={reset} />}
   </section>;
 }
