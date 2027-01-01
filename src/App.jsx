@@ -1,3 +1,4 @@
+import { loadClassificationCatalogs, loadCardClassifications, saveCardClassifications } from './lib/training/normalizedClassification.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity, BarChart3, CalendarDays, Dumbbell, LayoutDashboard, Plus,
@@ -66,6 +67,7 @@ function App() {
  const [newW,setNewW]=useState({title:'',date:todayISO(),duration:60,notes:'',wod:'',wodReps:'',wodSets:'1'});
  const [selected,setSelected]=useState([]);
  const [cards,setCards]=useState({});
+ const [catalogs,setCatalogs]=useState(null);
  const [cardsError,setCardsError]=useState('');
 
  const notify=(s)=>{setToast(s);setTimeout(()=>setToast(''),2800)};
@@ -152,11 +154,35 @@ function App() {
  useEffect(() => {
    if (!session?.user?.id) return;
    let cancelled = false;
-   supabase.from('exercise_cards').select('*').then(({data,error}) => {
-     if (cancelled) return;
-     setCardsError(error?.message || '');
-     setCards(Object.fromEntries((data || []).map(r => [r.key, { ...r.card, name: r.name }])));
-   });
+   const loadCards = async () => {
+     try {
+       const [{data,error}, nextCatalogs] = await Promise.all([
+         supabase.from('exercise_cards').select('*'),
+         loadClassificationCatalogs(supabase)
+       ]);
+       if (error) throw error;
+       const normalized = await loadCardClassifications(supabase, session.user.id, nextCatalogs);
+       if (cancelled) return;
+       setCatalogs(nextCatalogs);
+       setCardsError('');
+       setCards(Object.fromEntries((data || []).map(row => {
+         const legacy = row.card || {};
+         const classification = normalized[row.key];
+         const card = classification ? { ...legacy, ...classification } : {
+           ...legacy,
+           region: Array.isArray(legacy.region) ? legacy.region : (legacy.region ? [legacy.region] : []),
+           secondary: Array.isArray(legacy.secondary) ? legacy.secondary : (legacy.secondary ? [legacy.secondary] : []),
+           transfer: Array.isArray(legacy.transfer) ? legacy.transfer : (legacy.transfer ? [legacy.transfer] : []),
+         };
+         return [row.key, { ...card, name: row.name }];
+       })));
+     } catch (err) {
+       if (cancelled) return;
+       console.error('Clasificación normalizada:', err);
+       setCardsError(err.message || 'No se pudo cargar la clasificación normalizada');
+     }
+   };
+   loadCards();
    return () => { cancelled=true; };
  },[session?.user?.id]);
 
@@ -232,18 +258,24 @@ function App() {
    if(await applyChanges(mergeChanges(workouts,from,to),'Ejercicios unificados')) await deleteRows(from.rows);
  };
  const saveCard = async (entry,card) => {
-   const {error}=await supabase.from('exercise_cards').upsert({user_id:session.user.id,key:entry.key,name:entry.name,card,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});
-   if(error){ notify('No se pudo guardar la ficha: '+error.message); return false; }
-   setCards(c=>({...c,[entry.key]:{...card,name:entry.name}}));
-   notify('Ficha guardada');
-   return true;
+   try {
+     await saveCardClassifications(supabase,session.user.id,[{key:entry.key,card}]);
+     const {error}=await supabase.from('exercise_cards').upsert({user_id:session.user.id,key:entry.key,name:entry.name,card,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});
+     if(error) throw error;
+     setCards(c=>({...c,[entry.key]:{...card,name:entry.name}}));
+     notify('Ficha guardada en la clasificación normalizada');
+     return true;
+   } catch(error) { notify('No se pudo guardar la ficha: '+error.message); return false; }
  };
  const upsertCards = async list => {
-   const rows=list.map(x=>({user_id:session.user.id,key:x.key,name:x.name,card:x.card,updated_at:new Date().toISOString()}));
-   const {error}=await supabase.from('exercise_cards').upsert(rows,{onConflict:'user_id,key'});
-   if(error){ notify('No se pudieron guardar las fichas: '+error.message); return false; }
-   setCards(c=>({...c,...Object.fromEntries(list.map(x=>[x.key,{...x.card,name:x.name}]))}));
-   return true;
+   try {
+     await saveCardClassifications(supabase,session.user.id,list);
+     const rows=list.map(x=>({user_id:session.user.id,key:x.key,name:x.name,card:x.card,updated_at:new Date().toISOString()}));
+     const {error}=await supabase.from('exercise_cards').upsert(rows,{onConflict:'user_id,key'});
+     if(error) throw error;
+     setCards(c=>({...c,...Object.fromEntries(list.map(x=>[x.key,{...x.card,name:x.name}]))}));
+     return true;
+   } catch(error) { notify('No se pudieron guardar las fichas: '+error.message); return false; }
  };
  const deleteCard = async key => {
    const {error}=await supabase.from('exercise_cards').delete().eq('key',key);
@@ -416,7 +448,7 @@ function App() {
   <aside className="sidebar"><div className="brand"><div className="brand-mark">AB</div><div><b>ANTOLOGIA BOX</b><small>TRAINING MANAGER</small></div></div><div className="side-label">GESTIÓN</div>{nav.map(([n,I])=><button key={n} className={'nav-item '+(tab===n?'active':'')} onClick={()=>setTab(n)}><I size={18}/>{n}<ChevronRight size={15} className="nav-arrow"/></button>)}<div className="side-bottom"><div className="status-dot"/> <span>{syncing?'Sincronizando...':'Conectado a Supabase'}</span></div></aside>
   <main className="main"><header className="topbar"><div><span className="eyebrow">ANTOLOGIA BOX23 / TRAINING</span><h1>{tab}</h1></div><div className="top-actions"><button className="icon-btn" title="Exportar respaldo" onClick={exportJSON}><Download size={17}/></button><label className="icon-btn" title="Importar respaldo"><Upload size={17}/><input hidden multiple type="file" accept=".json,application/json" onChange={e=>{importJSON([...e.target.files]);e.target.value=''}}/></label><button className="icon-btn" title="Cerrar sesión" onClick={signOut}><LogOut size={17}/></button><div className="avatar">AB</div></div></header>
   {tab==='Inicio'&&<><section className="welcome"><div><span className="eyebrow mint">PANEL DE CONTROL</span><h2>Entrena con intención.<br/><em>Programa con datos.</em></h2><p>Tu centro de programación, biblioteca y análisis de entrenamientos.</p></div><Activity size={84} strokeWidth={1.1}/></section><section className="stat-grid"><Stat icon={CalendarDays} label="Clases realizadas" value={done.length}/><Stat icon={Dumbbell} label="Ejercicios en biblioteca" value={library.length}/><Stat icon={TrendingUp} label="Usos registrados" value={totalUses}/><Stat icon={Clock3} label="Duración promedio" value={done.length?Math.round(done.reduce((a,w)=>a+Number(w.duration||0),0)/done.length)+' min':'—'}/></section><div className="content-grid"><section className="panel"><div className="panel-head"><div><span className="eyebrow">HISTORIAL</span><h3>Entrenamientos recientes</h3></div><button className="text-btn" onClick={()=>setTab('Entrenamientos')}>Ver todos <ChevronRight size={15}/></button></div>{done.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(w=><div className="workout-row" key={w.id}><div className="date-chip"><b>{new Date(w.date+'T12:00:00').getDate()}</b><small>{new Date(w.date+'T12:00:00').toLocaleDateString('es-CO',{month:'short'})}</small></div><div className="grow"><b>{w.title}</b><small>{w.items.length} ejercicios · {w.duration} min</small></div><ChevronRight size={17}/></div>)}{!workouts.length&&<Empty text="Aún no hay entrenamientos registrados."/>}</section><section className="panel"><div className="panel-head"><div><span className="eyebrow">DISTRIBUCIÓN</span><h3>Uso por grupo</h3></div></div>{stats.map(s=><div className="bar-row" key={s.name}><div><span>{s.name}</span><b>{s.count}</b></div><div className="bar"><i style={{width:(s.count/Math.max(...stats.map(x=>x.count),1)*100)+'%'}}/></div></div>)}</section></div></>}
-  {tab==='Biblioteca'&&<><LibraryView library={library} onImport={readCardFile} onExport={exportCards} cards={cards} cardsError={cardsError} onCard={saveCard} onMerge={mergeExercises} onSplit={splitExercise} onGroup={changeGroup} onRename={renameEntry} onHide={hideEntry} onRemove={removeEntry}/><AddExercise library={library} canSave={!cardsError} error={cardsError} onAdd={addCard}/></>}
+  {tab==='Biblioteca'&&<><LibraryView catalogs={catalogs} library={library} onImport={readCardFile} onExport={exportCards} cards={cards} cardsError={cardsError} onCard={saveCard} onMerge={mergeExercises} onSplit={splitExercise} onGroup={changeGroup} onRename={renameEntry} onHide={hideEntry} onRemove={removeEntry}/><AddExercise catalogs={catalogs} library={library} canSave={!cardsError && !!catalogs} error={cardsError} onAdd={addCard}/></>}
   {tab==='Entrenamientos'&&<><div className="page-actions"><div><span className="eyebrow">REGISTRO HISTÓRICO</span><h2>Clases y WODs</h2></div><button className="primary-btn" onClick={()=>setShowForm(!showForm)}><Plus size={17}/> Nuevo entrenamiento</button></div>{showForm&&<section className="panel form-panel"><div className="panel-head"><h3>Nuevo entrenamiento</h3><button className="mini-icon" onClick={()=>setShowForm(false)}><X size={17}/></button></div><div className="form-grid"><Field label="Nombre de la clase"><input value={newW.title} onChange={e=>setNewW({...newW,title:e.target.value})} placeholder="Ej. Clean and Jerk"/></Field><Field label="Fecha"><input type="date" value={newW.date} onChange={e=>setNewW({...newW,date:e.target.value})}/></Field><Field label="Duración (min)"><input type="number" value={newW.duration} onChange={e=>setNewW({...newW,duration:e.target.value})}/></Field><Field label="Notas"><input value={newW.notes} onChange={e=>setNewW({...newW,notes:e.target.value})} placeholder="Objetivo o indicaciones"/></Field></div><div className="select-exercises"><b>Agregar ejercicios de biblioteca</b>{byGroup(library).map(g=><div key={g.group}><div className="pick-title">{g.group}</div><div className="pick-list">{g.list.map(e=><label key={e.key}><input type="checkbox" checked={selected.some(s=>s.key===e.key)} onChange={ev=>setSelected(ev.target.checked?[...selected,{key:e.key,exerciseId:e.rows[0]?.id||'custom-'+e.key,name:e.name,category:SECTION_OF[e.group],sets:'1',reps:'Según programación'}]:selected.filter(s=>s.key!==e.key))}/><span>{e.name}</span><small>{e.uses} usos</small></label>)}</div></div>)}</div><div className="form-grid"><Field label="Movimiento WOD libre"><NameInput names={names} value={newW.wod} onChange={v=>setNewW(w=>({...w,wod:v}))} placeholder="Ej. 15 Clean and Jerks unbroken"/></Field><Field label="Rondas"><Stepper label="Rondas" value={newW.wodSets} onChange={v=>setNewW(w=>({...w,wodSets:v}))}/></Field><Field label="Repeticiones / tiempo"><input value={newW.wodReps} onChange={e=>setNewW({...newW,wodReps:e.target.value})}/></Field></div><button className="primary-btn" onClick={addWorkout}><Save size={17}/> Guardar entrenamiento</button></section>}<Workouts names={names} workouts={workouts} categories={CATS} onUpdate={updateWorkout} onMarkDone={markDone} onRemove={removeWorkout} notify={notify} onPDF={w=>downloadWorkoutPDF(w).catch(e=>notify('No se pudo generar el PDF: '+e.message))}/></>}
   {tab==='Generador'&&<Generator names={names} workouts={workouts} library={engineList} index={index} exercises={exercises} onSave={saveWorkout} notify={notify}/>}
   {tab==='Seguimiento'&&<Tracking workouts={workouts} index={index} library={allExercises} levels={levels} onLevel={setLevel}/>}
