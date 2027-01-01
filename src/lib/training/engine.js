@@ -116,6 +116,34 @@ export function choose(section, { list, wod, style, chosen, inSection, skip, dat
   return best ? [best[1].name, 1, dose(best[1].name, best[1].card)] : null;
 }
 
+// Gesto al que apunta el ejercicio meta, según su nombre. El entrenador puede cambiarlo.
+const SKILLS = [
+  ['Muscle-up', /muscle ?up/], ['Rope Climb', /rope climb|trepa/], ['Toes to Bar', /toes|t2b/], ['Pull-up', /pull ?up|chin ?up|dominada|chest to bar|c2b/],
+  ['HSPU / Handstand', /hspu|handstand|wall walk|parada de manos/], ['Double Under', /double ?under|doble (cuerda|salto)|salto doble/],
+  ['Overhead Squat', /overhead squat|\bohs\b/], ['Snatch', /snatch|arranque/], ['Clean', /clean|cargada/], ['Thruster', /thruster/], ['Wall Ball', /wall ?ball/],
+  ['Jerk / Press', /jerk|envion|press/], ['Pistol', /pistol/], ['Front Squat', /front squat|sentadilla frontal/], ['Back Squat', /back squat|sentadilla trasera/],
+  ['Air Squat', /air squat|sentadilla libre/], ['Deadlift', /dead ?lift|peso muerto/], ['Kettlebell Swing', /swing/], ['Box Jump', /box jump|salto (al|a) cajon/],
+  ['Burpee', /burpee/], ['Push-up', /push ?up|flexion/], ['Carrera / Remo', /\brun\b|carrera|\brow\b|remo\b/]
+];
+export const skillOf = name => SKILLS.find(([, re]) => re.test(norm(name)))?.[0] || '';
+
+// Meta activa: ejercicios de preparación cuya ficha transfiere a ella.
+export const supports = (card, goal) => Boolean(card?.transfer?.includes(goal)) && card.use !== 'Principales' && !soft(card);
+
+export function goalRows(goal, rows, list) {
+  return rows.map(r => list.find(x => x.key === canonicalOf(r.desc)?.key)).filter(x => x && supports(x.card, goal)).map(x => x.name);
+}
+
+// El que lleva más tiempo sin usarse; primero activación, luego el resto.
+export function chooseGoal(goal, list, date) {
+  const rank = x => (/^Activación/.test(x.card.use) ? 100 : 0)
+    + (x.last ? Math.min(Math.abs(daysBetween(x.last, date)), 45) : 45)
+    - (x.card.demand === 'Alta' ? 20 : 0)
+    + Math.random() * 3;
+  const best = list.filter(x => supports(x.card, goal)).map(x => [rank(x), x]).sort((a, b) => b[0] - a[0])[0];
+  return best ? [best[1].name, 1, dose(best[1].name, best[1].card)] : null;
+}
+
 // Relación entre el WOD y lo elegido: qué ejercicio cubre cada necesidad.
 export function coverage(wod, rows, list) {
   const { moves, needs, lifts } = analyze(wod);

@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { supabase } from './lib/supabase.js';
 import { Plus, RefreshCw, X, Wand2, Save, CalendarDays, FileDown } from 'lucide-react';
 import { generate, pick, setRounds, minutes, totalMinutes, GSEC } from './lib/training/generator.js';
 import { lastUsed } from './lib/training/tracking.js';
-import { coverage } from './lib/training/engine.js';
+import { coverage, goalRows } from './lib/training/engine.js';
 import { canonicalOf } from './lib/training/match.js';
 import { todayISO, fmtDate } from './lib/training/dates.js';
 import { downloadWorkoutPDF } from './lib/training/pdf.js';
 import NameInput from './NameInput.jsx';
+import Goals from './Goals.jsx';
 import Stepper from './Stepper.jsx';
 
 const CATEGORY = { act: 'Activación general', mov: 'Movilidad', fort: 'Fortalecimiento', core: 'Core', esp: 'Activación específica', est: 'Estiramiento' };
@@ -15,12 +17,26 @@ export default function Generator({ workouts, library, index, exercises, names, 
   const [form, setForm] = useState({ wodText: '', title: '', date: todayISO(), total: 60, wodMin: '', specific: 'auto', style: 'auto', source: 'lib' });
   const [plan, setPlan] = useState(null);
   const [saving, setSaving] = useState(false);
+  // Metas con fechas, guardadas en la cuenta: [{ exercise, skill, from, to }].
+  const [goals, setGoals] = useState([]);
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setGoals(data?.user?.user_metadata?.goals || [])); }, []);
+  const date = form.date || todayISO();
+  const active = goals.find(g => date >= g.from && date <= g.to);
+  const saveGoals = async next => {
+    const { error } = await supabase.auth.updateUser({ data: { goals: next } });
+    if (error) { notify('No se pudo guardar la meta: ' + error.message); return false; }
+    setGoals(next);
+    return true;
+  };
+  // Si cambia la meta que aplica a la fecha, la sesión generada ya no vale.
+  const activeKey = active ? active.from + active.skill : '';
+  useEffect(() => { setPlan(null); }, [activeKey]);
   const set = k => e => setForm({ ...form, [k]: e.target.value });
 
   const run = () => {
-    const p = generate({ ...form, workouts, index, library: form.source === 'lib' ? library : [] });
+    const p = generate({ ...form, goal: active?.skill, workouts, index, library: form.source === 'lib' ? library : [] });
     if (!p) return notify('Escribe al menos un movimiento del WOD');
-    setPlan(p);
+    setPlan({ ...p, goalName: active?.exercise });
   };
   const update = (k, rows) => setPlan({ ...plan, [k]: rows });
   const edit = (k, i, field, value) => update(k, plan[k].map((x, j) => j === i ? { ...x, [field]: value } : x));
@@ -50,7 +66,7 @@ export default function Generator({ workouts, library, index, exercises, names, 
     return {
       id: crypto.randomUUID(), date: form.date || todayISO(), duration: plan.total,
       title: form.title.trim() || 'Entrenamiento ' + fmtDate(form.date || todayISO()),
-      notes: 'Generado según WOD' + (plan.matched.length ? '. Énfasis: ' + plan.matched.map(p => p.n).join(', ') : ''),
+      notes: 'Generado según WOD' + (plan.goal ? '. Meta: ' + plan.goalName : '') + (plan.matched.length ? '. Énfasis: ' + plan.matched.map(p => p.n).join(', ') : ''),
       items: [...['act', 'mov', 'fort', 'core', 'esp'].flatMap(section), ...plan.wod.map(l => toItem(l, 'WOD', '', '')), ...section('est')]
     };
   };
@@ -62,11 +78,14 @@ export default function Generator({ workouts, library, index, exercises, names, 
   const pdf = () => downloadWorkoutPDF(toWorkout(true)).catch(e => notify('No se pudo generar el PDF: ' + e.message));
 
   const link = plan?.library?.length ? coverage(plan.wod, ['act', 'mov', 'fort', 'core', 'esp', 'est'].flatMap(k => plan[k] || []), library) : null;
+  // Indicador en vivo: cambia al editar, quitar o sustituir ejercicios.
+  const focus = plan?.goal ? goalRows(plan.goal, ['act', 'mov', 'fort', 'core', 'esp'].flatMap(k => plan[k] || []), library) : [];
   const total = plan ? Math.round(totalMinutes(plan)) : 0;
   const diff = plan ? total - plan.total : 0;
 
   return <>
     <div className="page-actions"><div><span className="eyebrow">CLASE COMPLETA A PARTIR DEL WOD</span><h2>Generador de sesiones</h2></div></div>
+    <Goals goals={goals} names={names} date={date} onSave={saveGoals} notify={notify} />
     <section className="panel">
       <label className="field"><span>Movimientos del WOD (uno por línea)</span>
         <NameInput multiline names={names} rows={5} value={form.wodText} onChange={v => setForm(f => ({ ...f, wodText: v }))} placeholder={'For time\n1600 m Run\n10 Rope climbs'} /></label>
@@ -83,6 +102,11 @@ export default function Generator({ workouts, library, index, exercises, names, 
     </section>
 
     {plan && <>
+      {plan.goal && <section className="panel">
+        <div className="panel-head"><h3>Enfoque: {plan.goalName}</h3>
+          <span className={'badge ' + (focus.length ? 'ok' : 'warn')}>{focus.length ? 'Cubierto' : 'Sin ejercicio de la meta'}</span></div>
+        <p className="subtle">{focus.length ? focus.join(', ') : plan.library.length ? 'Agrega o cambia un ejercicio cuya ficha transfiera a esta meta.' : 'Usa "Mi biblioteca": la lista base no tiene fichas.'}</p>
+      </section>}
       {link && <section className="panel">
         <div className="panel-head"><h3>Qué pide este WOD</h3></div>
         {link.moves.length ? <>

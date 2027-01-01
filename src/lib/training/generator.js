@@ -3,7 +3,7 @@ import { GEN, P, CNT, GSEC } from './generatorData.js';
 import { canonicalOf, norm } from './match.js';
 import { daysBetween, todayISO } from './dates.js';
 import { pickVariant, variantHistory } from './variants.js';
-import { choose, analyze, familiesOf } from './engine.js';
+import { choose, analyze, familiesOf, chooseGoal } from './engine.js';
 
 export { GSEC };
 const HARD = /muscle|toes|t2b|c2b|chest to bar|kip/i;
@@ -81,10 +81,10 @@ export function setRounds(plan, k, r) {
   return { ...plan, rounds: { ...plan.rounds, [k]: r }, [k]: (plan[k] || []).map(x => ({ ...x, sets: String(r) })) };
 }
 
-function build(plan, k, budget, index) {
-  plan[k] = [];
+function build(plan, k, budget, index, seed = [], count = CNT[k]) {
+  plan[k] = [...seed];
   plan.rounds[k] = 1;
-  for (let i = 0; i < CNT[k]; i++) { const x = pick(plan, k, index); if (!x) break; plan[k].push(x); }
+  for (let i = seed.length; i < count; i++) { const x = pick(plan, k, index); if (!x) break; plan[k].push(x); }
   const one = minutes(plan, k) || 1;
   const r = k === 'est' ? 1 : Math.max(1, Math.min(4, Math.round(budget / one)));
   plan.rounds[k] = r;
@@ -99,18 +99,23 @@ export function estimateWodMinutes(text) {
   return t ? +(t[1] || t[2]) : 15;
 }
 
-export function generate({ wodText, total = 60, wodMin, specific = 'auto', style = 'auto', date = todayISO(), workouts = [], library = [], index }) {
+export function generate({ wodText, total = 60, wodMin, specific = 'auto', style = 'auto', date = todayISO(), workouts = [], library = [], index, goal = '' }) {
   const wod = wodText.split('\n').map(s => s.trim()).filter(Boolean);
   if (!wod.length) return null;
   const matched = Object.values(P).filter(p => wod.some(l => p.k.test(l)));
   const tech = matched.some(p => p.tech) || (matched.includes(P.pull) && HARD.test(wod.join(' ')));
   const need = (specific === 'si' && (matched.length > 0 || library.length > 0)) || (specific === 'auto' && ((tech && matched.length > 0) || (library.length > 0 && analyze(wod).tech)));
-  const plan = { wod, matched, total: +total || 60, wodMin: +wodMin || estimateWodMinutes(wod.join(' ')), rounds: {}, esp: null, style, date, history: variantHistory(workouts), library };
+  const plan = { wod, matched, total: +total || 60, wodMin: +wodMin || estimateWodMinutes(wod.join(' ')), rounds: {}, esp: null, style, date, history: variantHistory(workouts), library, goal };
+
+  // El ejercicio de la meta se reserva antes de llenar el resto.
+  const found = goal ? chooseGoal(goal, library, date) : null;
+  const seed = found ? [toItem(found, 1)] : [];
+  if (seed.length) plan.esp = [...seed];
 
   build(plan, 'est', 0, index);
   const prep = Math.max(6, plan.total - 10 - minutes(plan, 'est') - plan.wodMin);
-  const share = need ? { act: 0.15, mov: 0.25, fort: 0.17, core: 0.13, esp: 0.3 } : { act: 0.2, mov: 0.35, fort: 0.25, core: 0.2 };
-  if (need) build(plan, 'esp', prep * share.esp, index);
+  const share = need || seed.length ? { act: 0.15, mov: 0.25, fort: 0.17, core: 0.13, esp: 0.3 } : { act: 0.2, mov: 0.35, fort: 0.25, core: 0.2 };
+  if (need || seed.length) build(plan, 'esp', prep * share.esp, index, seed, need ? CNT.esp : seed.length);
   ['act', 'mov', 'fort', 'core'].forEach(k => build(plan, k, prep * share[k], index));
 
   // Ajusta rondas hasta acercarse a la duración de la clase.
