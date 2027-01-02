@@ -4,23 +4,27 @@ import { daysBetween } from './dates.js';
 import { variantOf, autoStyle } from './variants.js';
 import { GEN, P } from './generatorData.js';
 
-const has = (list, v) => list.includes(v);
+const has = (list, v) => Array.isArray(list) && list.includes(v);
+const values = value => Array.isArray(value) ? value.filter(Boolean) : value ? [value] : [];
+const regionHas = (card, region) => values(card.region).includes(region);
 const soft = c => c.use === 'Movilidad' || c.use === 'Estiramiento';
 const SHOULDER = ['Hombros', 'Trapecio y espalda alta', 'Manguito rotador', 'Serrato anterior'];
+const musclesOf = c => [c.primary, ...values(c.secondary)].filter(Boolean);
+const hasMuscle = (c, names) => musclesOf(c).some(m => names.includes(m));
 
 export const NEEDS = {
   tobillo: ['Movilidad de tobillo', (c, n) => soft(c) && (/ankle|tobillo/.test(n) || c.primary === 'Pantorrillas y tibial')],
-  cadera: ['Movilidad de cadera', (c, n) => soft(c) && c.region !== 'Tren superior' && (has(['Rotadores y flexores de cadera', 'Aductores', 'Glúteos'], c.primary) || /hip|cadera|90 90|cossack|frog|world|knee drop|baby|leg swing/.test(n))],
+  cadera: ['Movilidad de cadera', (c, n) => soft(c) && !regionHas(c, 'Tren superior') && (has(['Rotadores y flexores de cadera', 'Aductores', 'Glúteos'], c.primary) || /hip|cadera|90 90|cossack|frog|world|knee drop|baby|leg swing/.test(n))],
   hombro: ['Movilidad de hombro', (c, n) => soft(c) && (has(['Hombros', 'Manguito rotador'], c.primary) || /pass through|dislocac|shoulder|hombro/.test(n))],
   muneca: ['Movilidad de muñeca', (c, n) => soft(c) && /wrist|muneca/.test(n)],
   toracica: ['Movilidad torácica', (c, n) => /toracic|thoracic|open book|sky reach|cat cow/.test(n)],
   overhead: ['Estabilidad overhead', (c, n) => !soft(c) && (/overhead/.test(n) || (has(SHOULDER, c.primary) && has(['Estabilidad', 'Control'], c.objective)))],
   recepcion: ['Control de la recepción', (c, n) => !soft(c) && (/tempo|jump land|jump to split|split stance|balance|wall squat|drop lunge/.test(n) || (c.pattern === 'Sentadilla' && has(['Control', 'Técnica'], c.objective)))],
-  especifica: ['Activación específica', (c, n, lifts) => has(['Activación específica', 'Activación'], c.use) && c.transfer.some(t => lifts.has(t))],
-  posterior: ['Fortalecimiento de cadena posterior', c => c.use === 'Fortalecimiento' && has(['Glúteos', 'Isquiotibiales', 'Zona lumbar'], c.primary)],
+  especifica: ['Activación específica', (c, n, lifts) => has(['Activación específica', 'Activación'], c.use) && values(c.transfer).some(t => lifts.has(t))],
+  posterior: ['Fortalecimiento de cadena posterior', c => c.use === 'Fortalecimiento' && hasMuscle(c, ['Glúteos', 'Isquiotibiales', 'Zona lumbar'])],
   traccion: ['Fortalecimiento de tracción', c => c.use === 'Fortalecimiento' && /^Tracción/.test(c.pattern)],
   empuje: ['Fortalecimiento de empuje', c => c.use === 'Fortalecimiento' && /^Empuje|Control escapular/.test(c.pattern)],
-  pierna: ['Fortalecimiento de pierna', c => c.use === 'Fortalecimiento' && c.region === 'Tren inferior' && has(['Cuádriceps', 'Glúteos', 'Aductores'], c.primary)],
+  pierna: ['Fortalecimiento de pierna', c => c.use === 'Fortalecimiento' && regionHas(c, 'Tren inferior') && hasMuscle(c, ['Cuádriceps', 'Glúteos', 'Aductores'])],
   agarre: ['Agarre', (c, n) => !soft(c) && (c.primary === 'Antebrazo y agarre' || c.secondary.includes('Antebrazo y agarre') || /hang/.test(n))],
   antiextension: ['Core anti-extensión', c => c.pattern === 'Core anti-extensión'],
   flexion: ['Core en flexión', c => c.pattern === 'Core flexión'],
@@ -59,8 +63,8 @@ const FITS = {
   act: c => c.use === 'Activación',
   mov: c => c.use === 'Movilidad',
   esp: (c, lifts) => c.use === 'Activación específica' || (c.use === 'Activación' && c.transfer.some(t => lifts.has(t))),
-  fort: c => c.use === 'Fortalecimiento' && c.region !== 'Core',
-  core: c => c.use === 'Core' || (c.use === 'Fortalecimiento' && c.region === 'Core' && c.primary === 'Abdomen y oblicuos'),
+  fort: c => c.use === 'Fortalecimiento' && !regionHas(c, 'Core'),
+  core: c => c.use === 'Core' || (c.use === 'Fortalecimiento' && regionHas(c, 'Core') && c.primary === 'Abdomen y oblicuos'),
   est: c => c.use === 'Estiramiento'
 };
 
@@ -76,7 +80,10 @@ export function dose(name, card) {
   return card.use === 'Movilidad' ? '8' : '10';
 }
 
-const covered = (need, x, lifts) => NEEDS[need][1](x.card, norm(x.name) + ' ', lifts);
+const covered = (need, x, lifts) => {
+  const rule = NEEDS[need];
+  return Boolean(rule && rule[1](x.card, norm(x.name), lifts));
+};
 
 export function familiesOf(list, rows) {
   const keys = new Set(rows.map(r => canonicalOf(r.desc)?.key));
@@ -103,14 +110,26 @@ export function choose(section, { list, wod, style, chosen, inSection, skip, dat
   const wanted = style === 'auto' || !style ? autoStyle(wod.join('\n')) : style;
   const score = x => {
     const c = x.card, v = (section === 'fort' || section === 'core') && variantOf(x.name);
-    return open.filter(n => covered(n, x, lifts)).length * 12
-      + Math.min(2, c.transfer.filter(t => lifts.has(t)).length) * 3
-      + (x.last ? Math.min(Math.abs(daysBetween(x.last, date)), 45) : 45) / 7
+    const transferHits = values(c.transfer).filter(t => lifts.has(t)).length;
+    const age = x.last ? Math.max(0, Math.abs(daysBetween(x.last, date))) : 999;
+    // Rotación explícita: los nunca usados tienen oportunidad real; los recientes
+    // quedan temporalmente penalizados sin excluirse de forma permanente.
+    const recency = !x.last ? 12
+      : age <= 7 ? -18
+      : age <= 14 ? -12
+      : age <= 30 ? -6
+      : age <= 45 ? -2 : 1;
+    const coverage = open.filter(n => covered(n, x, lifts)).length;
+    const regionBalance = values(c.region).some(r => r === 'Core') && section === 'fort' ? -5 : 0;
+    return coverage * 10
+      + Math.min(3, transferHits) * 4
+      + recency
       - (c.demand === 'Alta' ? 5 : 0)
       - (muscles.has(c.primary) ? 3 : 0)
       - (v && wanted !== 'mixto' && v.style !== wanted ? 2 : 0)
+      + regionBalance
       + alike(x)
-      + Math.random() * 2;
+      + Math.random() * 1.5;
   };
   const best = list.filter(x => !used.has(x.key) && !shown.has(x.key) && !taken.has(x.card.family) && FITS[section](x.card, lifts)).map(x => [score(x), x]).sort((a, b) => b[0] - a[0])[0];
   return best ? [best[1].name, 1, dose(best[1].name, best[1].card)] : null;
