@@ -45,9 +45,9 @@ describe('motor de selección con clasificación normalizada', () => {
   });
 
   it('muestra cobertura de ejercicios mediante fichas normalizadas', () => {
-    const list = [{ key: 'goblet', name: 'Goblet Squat', card: card(), last: '' }];
-    const result = coverage(['Back Squat'], [{ desc: 'Goblet Squat' }], list);
+    const list = [{ key: 'goblet_squat', name: 'Sentadilla goblet', card: card(), last: '' }];
+    const result = coverage(['Back Squat'], [{ desc: 'Sentadilla goblet' }], list);
     const legs = result.needs.find(x => x.id === 'pierna');
-    expect(legs.by).toContain('Goblet Squat');
+    expect(legs.by).toContain('Sentadilla goblet');
   });
 });
