@@ -122,3 +122,30 @@ export async function saveCardClassifications(supabase, userId, items, catalogs)
     }
   }
 }
+
+export async function loadCardMetadata(supabase, userId) {
+  const { data, error } = await supabase.from('exercise_card_metadata').select('*').eq('user_id', userId);
+  if (error) throw new Error('No se pudieron cargar los metadatos de las fichas: ' + error.message);
+  const asArray = value => Array.isArray(value) ? value.filter(Boolean) : value ? [value] : [];
+  return Object.fromEntries((data || []).map(row => [row.card_key, {
+    use: row.use_group || '', demand: row.demand || '', joint: row.joint || '', note: row.note || '',
+    capacities: asArray(row.capacities), master: row.master || '', mainFunction: row.main_function || '',
+    otherFunctions: asArray(row.other_functions), family: row.family || '', aliases: asArray(row.aliases),
+    sequence: asArray(row.sequence), variants: asArray(row.variants), own: !!row.own
+  }]));
+}
+
+export async function saveCardMetadata(supabase, userId, items) {
+  if (!items.length) return;
+  const asArray = value => Array.isArray(value) ? value.filter(Boolean) : value ? [value] : [];
+  const rows = items.map(({ key, card }) => ({
+    user_id: userId, card_key: key, use_group: card.use || null, demand: card.demand || null,
+    joint: card.joint || null, note: card.note || null, capacities: asArray(card.capacities),
+    master: card.master || null, main_function: card.mainFunction || null,
+    other_functions: asArray(card.otherFunctions), family: card.family || null,
+    aliases: asArray(card.aliases), sequence: asArray(card.sequence), variants: asArray(card.variants),
+    own: !!card.own, updated_at: new Date().toISOString()
+  }));
+  const { error } = await supabase.from('exercise_card_metadata').upsert(rows, { onConflict: 'user_id,card_key' });
+  if (error) throw new Error('No se pudieron guardar los metadatos de las fichas: ' + error.message);
+}
