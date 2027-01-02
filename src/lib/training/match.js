@@ -21,8 +21,11 @@ const LEAD = new Set(('ronda round serie set repeticion rep max maximo maxima mi
 const TRAIL = new Set(('m metro km cal caloria min minuto seg segundo s hora rep repeticion ronda round set serie lado por cada side each alternado alternada peso kg lb porcentaje x mas menos aprox minimo maximo controlado controlada controladas ligero ligera lento lenta rapido rapida suave progresivo progresiva tecnico tecnica unbroken seguido continuo continuos continuas').split(' '));
 const NOISE_RE = /\b(for time|for load|for rep|load and rep|unbroken|perform the set|you go i go|incrementar|aumentar el peso|between round|time cap|amrap|emom|tabata|wod|rest|descanso|cap \d+|rounds? for time|minute \d+.*rest|calentamiento general)\b/;
 
+// Mismo ejercicio escrito de dos formas.
+const synonyms = s => s.replace(/\barmy plank/g, 'military plank');
+
 function cleanDesc(desc){
-  let t = norm(desc);
+  let t = synonyms(norm(desc));
   if(!t) return '';
   if(NOISE_RE.test(t)) return '';
   t = t.replace(/\([^)]*\)/g,' ').replace(/\[[^\]]*\]/g,' ');
@@ -91,7 +94,7 @@ export function canonicalOf(desc){
 export function baseOf(desc){
   const own = cleanDesc(desc);
   if (own && OWN.has(own)) return {key:'own:'+own,name:titleCase(own),cat:'Otro',pat:'otro',known:false};
-  const f = singTokens(norm(desc));
+  const f = singTokens(synonyms(norm(desc)));
   if(f){
     const ex=findAliasExact(f); if(ex){ const e=LIB_MAP[ex]; return {key:ex,name:e.n,cat:e.c,pat:e.p,known:true}; }
     if(LIB_MAP[f]){ const e=LIB_MAP[f]; return {key:e.id,name:e.n,cat:e.c,pat:e.p,known:true}; }
