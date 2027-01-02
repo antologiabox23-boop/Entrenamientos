@@ -1,4 +1,4 @@
-import { loadClassificationCatalogs, loadCardClassifications, saveCardClassifications } from './lib/training/normalizedClassification.js';
+import { loadClassificationCatalogs, loadCardClassifications, saveCardClassifications, loadCardMetadata, saveCardMetadata } from './lib/training/normalizedClassification.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity, BarChart3, CalendarDays, Dumbbell, LayoutDashboard, Plus,
@@ -157,26 +157,21 @@ function App() {
    const loadCards = async () => {
      try {
        const [{data,error}, nextCatalogs] = await Promise.all([
-         supabase.from('exercise_cards').select('*'),
+         supabase.from('exercise_cards').select('key,name'),
          loadClassificationCatalogs(supabase)
        ]);
        if (error) throw error;
-       const normalized = await loadCardClassifications(supabase, session.user.id, nextCatalogs);
+       const [normalized, metadata] = await Promise.all([
+         loadCardClassifications(supabase, session.user.id, nextCatalogs),
+         loadCardMetadata(supabase, session.user.id)
+       ]);
        if (cancelled) return;
        setCatalogs(nextCatalogs);
        setCardsError('');
-       setCards(Object.fromEntries((data || []).map(row => {
-         const legacy = row.card || {};
-         const classification = normalized[row.key];
-         const card = classification ? { ...legacy, ...classification } : {
-           ...legacy,
-           region: Array.isArray(legacy.region) ? legacy.region : (legacy.region ? [legacy.region] : []),
-           secondary: Array.isArray(legacy.secondary) ? legacy.secondary : (legacy.secondary ? [legacy.secondary] : []),
-           transfer: Array.isArray(legacy.transfer) ? legacy.transfer : (legacy.transfer ? [legacy.transfer] : []),
-         };
-         return [row.key, { ...card, name: row.name }];
-       })));
-     } catch (err) {
+       setCards(Object.fromEntries((data || []).map(row => [
+         row.key, { ...(metadata[row.key] || {}), ...(normalized[row.key] || {}), name: row.name }
+       ])));
+    } catch (err) {
        if (cancelled) return;
        console.error('Clasificación normalizada:', err);
        setCardsError(err.message || 'No se pudo cargar la clasificación normalizada');
@@ -260,8 +255,9 @@ function App() {
  const saveCard = async (entry,card) => {
    try {
      // La ficha padre debe existir antes de insertar su clasificación (FK card_fkey).
-     const {error}=await supabase.from('exercise_cards').upsert({user_id:session.user.id,key:entry.key,name:entry.name,card,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});
+     const {error}=await supabase.from('exercise_cards').upsert({user_id:session.user.id,key:entry.key,name:entry.name,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});
      if(error) throw error;
+     await saveCardMetadata(supabase,session.user.id,[{key:entry.key,card}]);
      await saveCardClassifications(supabase,session.user.id,[{key:entry.key,card}]);
      setCards(c=>({...c,[entry.key]:{...card,name:entry.name}}));
      notify('Ficha guardada en la clasificación normalizada');
@@ -272,9 +268,10 @@ function App() {
    try {
      if(!list.length) return true;
      // Crear/actualizar primero los registros padre para satisfacer las claves foráneas.
-     const rows=list.map(x=>({user_id:session.user.id,key:x.key,name:x.name,card:x.card,updated_at:new Date().toISOString()}));
+     const rows=list.map(x=>({user_id:session.user.id,key:x.key,name:x.name,updated_at:new Date().toISOString()}));
      const {error}=await supabase.from('exercise_cards').upsert(rows,{onConflict:'user_id,key'});
      if(error) throw error;
+     await saveCardMetadata(supabase,session.user.id,list);
      await saveCardClassifications(supabase,session.user.id,list);
      setCards(c=>({...c,...Object.fromEntries(list.map(x=>[x.key,{...x.card,name:x.name}]))}));
      return true;
