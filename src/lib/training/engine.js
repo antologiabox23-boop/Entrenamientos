@@ -9,6 +9,8 @@ const values = value => Array.isArray(value) ? value.filter(Boolean) : value ? [
 const regionHas = (card, region) => values(card.region).includes(region);
 const soft = c => c.use === 'Movilidad' || c.use === 'Estiramiento';
 const SHOULDER = ['Hombros', 'Trapecio y espalda alta', 'Manguito rotador', 'Serrato anterior'];
+const musclesOf = c => [c.primary, ...values(c.secondary)].filter(Boolean);
+const hasMuscle = (c, names) => musclesOf(c).some(m => names.includes(m));
 
 export const NEEDS = {
   tobillo: ['Movilidad de tobillo', (c, n) => soft(c) && (/ankle|tobillo/.test(n) || c.primary === 'Pantorrillas y tibial')],
@@ -18,11 +20,11 @@ export const NEEDS = {
   toracica: ['Movilidad torácica', (c, n) => /toracic|thoracic|open book|sky reach|cat cow/.test(n)],
   overhead: ['Estabilidad overhead', (c, n) => !soft(c) && (/overhead/.test(n) || (has(SHOULDER, c.primary) && has(['Estabilidad', 'Control'], c.objective)))],
   recepcion: ['Control de la recepción', (c, n) => !soft(c) && (/tempo|jump land|jump to split|split stance|balance|wall squat|drop lunge/.test(n) || (c.pattern === 'Sentadilla' && has(['Control', 'Técnica'], c.objective)))],
-  especifica: ['Activación específica', (c, n, lifts) => has(['Activación específica', 'Activación'], c.use) && c.transfer.some(t => lifts.has(t))],
-  posterior: ['Fortalecimiento de cadena posterior', c => c.use === 'Fortalecimiento' && has(['Glúteos', 'Isquiotibiales', 'Zona lumbar'], c.primary)],
+  especifica: ['Activación específica', (c, n, lifts) => has(['Activación específica', 'Activación'], c.use) && values(c.transfer).some(t => lifts.has(t))],
+  posterior: ['Fortalecimiento de cadena posterior', c => c.use === 'Fortalecimiento' && hasMuscle(c, ['Glúteos', 'Isquiotibiales', 'Zona lumbar'])],
   traccion: ['Fortalecimiento de tracción', c => c.use === 'Fortalecimiento' && /^Tracción/.test(c.pattern)],
   empuje: ['Fortalecimiento de empuje', c => c.use === 'Fortalecimiento' && /^Empuje|Control escapular/.test(c.pattern)],
-  pierna: ['Fortalecimiento de pierna', c => c.use === 'Fortalecimiento' && regionHas(c, 'Tren inferior') && has(['Cuádriceps', 'Glúteos', 'Aductores'], c.primary)],
+  pierna: ['Fortalecimiento de pierna', c => c.use === 'Fortalecimiento' && regionHas(c, 'Tren inferior') && hasMuscle(c, ['Cuádriceps', 'Glúteos', 'Aductores'])],
   agarre: ['Agarre', (c, n) => !soft(c) && (c.primary === 'Antebrazo y agarre' || c.secondary.includes('Antebrazo y agarre') || /hang/.test(n))],
   antiextension: ['Core anti-extensión', c => c.pattern === 'Core anti-extensión'],
   flexion: ['Core en flexión', c => c.pattern === 'Core flexión'],
